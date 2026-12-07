@@ -84,5 +84,6 @@ introduza uma nova versão para mudanças incompatíveis.
 
 O ponto interno `agent_registry.validator.validate(root)` recebe a raiz do
 repositório, retorna `None` em caso de sucesso ou lança `RegistryError` com
-o primeiro problema identificado. Não há CLI pública nem integração com o
-adaptador Orca.
+o primeiro problema identificado. Para consumir o registro via biblioteca,
+veja [Core e resolvedor](core-and-resolver.md). Não há CLI pública nem
+integração com o adaptador Orca.

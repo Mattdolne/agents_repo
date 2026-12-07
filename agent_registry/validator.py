@@ -23,6 +23,18 @@ class RegistryError(ValueError):
     """O primeiro erro do catálogo, com a localização do dado inválido."""
 
 
+class _VersionError(RegistryError):
+    pass
+
+
+class _PathError(RegistryError):
+    pass
+
+
+class _ReadLimitError(RegistryError):
+    pass
+
+
 def _json_object(pairs):
     obj = {}
     for key, value in pairs:
@@ -67,6 +79,12 @@ def _ids(value, field):
         seen.add(item)
 
 
+def _redirected(info):
+    return stat.S_ISLNK(info.st_mode) or (
+        getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    )
+
+
 def _local_file(root, relative, field):
     """Recebe apenas segmentos já validados; nunca segue redirecionamentos."""
     parts = relative.split("/")
@@ -80,25 +98,38 @@ def _local_file(root, relative, field):
             info = path.lstat()
         except OSError as exc:
             reason = "caminho inexistente" if isinstance(exc, FileNotFoundError) else "caminho inacessível"
-            raise RegistryError(f"{field}: {reason}: {prefix!r}") from exc
-        if stat.S_ISLNK(info.st_mode) or (
-            getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
-        ):
-            raise RegistryError(f"{field}: link ou ponto de nova análise não permitido: {prefix!r}")
+            raise _PathError(f"{field}: {reason}: {prefix!r}") from exc
+        if _redirected(info):
+            raise _PathError(f"{field}: link ou ponto de nova análise não permitido: {prefix!r}")
         predicate, expected = (
             (stat.S_ISREG, "arquivo regular") if index == len(parts) - 1
             else (stat.S_ISDIR, "diretório")
         )
         if not predicate(info.st_mode):
-            raise RegistryError(f"{field}: esperado {expected}: {prefix!r}")
+            raise _PathError(f"{field}: esperado {expected}: {prefix!r}")
     try:
         canonical = path.resolve(strict=True)
     except (OSError, RuntimeError) as exc:
-        raise RegistryError(f"{field}: não foi possível resolver {relative!r}") from exc
+        raise _PathError(f"{field}: não foi possível resolver {relative!r}") from exc
     # Exige a mesma localização canônica, inclusive para o diretório da categoria.
     if canonical != path:
-        raise RegistryError(f"{field}: resolução fora do caminho autorizado: {relative!r}")
+        raise _PathError(f"{field}: resolução fora do caminho autorizado: {relative!r}")
     return canonical
+
+
+def _read_bytes(root, relative, field, limit=None):
+    path = _local_file(root, relative, field)
+    if limit is None:
+        return path.read_bytes()
+    # Sem leitura antecipada: o teto inclui só um byte para detectar excesso.
+    with path.open("rb", buffering=0) as stream:
+        data = bytearray()
+        while len(data) <= limit:
+            chunk = stream.read(min(64 * 1024, limit + 1 - len(data)))
+            if not chunk:
+                return bytes(data)
+            data.extend(chunk)
+    raise _ReadLimitError(f"{field}: limite de bytes excedido")
 
 
 def _entries(data, root):
@@ -126,8 +157,9 @@ def _entries(data, root):
 
 
 def _relations(catalog):
+    graphs = {}
     for category, entries in catalog.items():
-        graph = {}
+        graph = graphs[category] = {}
         for entry_id, entry in entries.items():
             dependencies = entry.get("depends_on", [])
             for dependency in dependencies:
@@ -143,6 +175,28 @@ def _relations(catalog):
         except CycleError as exc:
             cycle = " -> ".join(exc.args[1])
             raise RegistryError(f"{category}.depends_on: ciclo: {cycle}") from exc
+    return graphs
+
+
+def _load(root, manifest_limit=None):
+    try:
+        raw = _read_bytes(root, "registry.json", "registry.json", manifest_limit)
+        data = json.loads(
+            raw.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n"),
+            object_pairs_hook=_json_object,
+            parse_constant=_invalid_constant,
+        )
+    except RegistryError:
+        raise
+    except OSError as exc:
+        raise _PathError(f"registry.json: não foi possível ler o JSON: {exc}") from exc
+    except (ValueError, RecursionError) as exc:
+        raise RegistryError(f"registry.json: não foi possível ler o JSON: {exc}") from exc
+    _object(data, "registry", ("schema_version", *_DEFINITIONS))
+    if data["schema_version"] != _VERSION:
+        raise _VersionError(f"schema_version: esperado {_VERSION!r}, recebido {data['schema_version']!r}")
+    catalog = _entries(data, root)
+    return catalog, _relations(catalog), raw
 
 
 def validate(root):
@@ -151,18 +205,4 @@ def validate(root):
         root = Path(root).resolve(strict=True)
     except (OSError, RuntimeError) as exc:
         raise RegistryError("raiz: não foi possível resolver a raiz do repositório") from exc
-    path = _local_file(root, "registry.json", "registry.json")
-    try:
-        data = json.loads(
-            path.read_text(encoding="utf-8"),
-            object_pairs_hook=_json_object,
-            parse_constant=_invalid_constant,
-        )
-    except RegistryError:
-        raise
-    except (OSError, ValueError, RecursionError) as exc:
-        raise RegistryError(f"registry.json: não foi possível ler o JSON: {exc}") from exc
-    _object(data, "registry", ("schema_version", *_DEFINITIONS))
-    if data["schema_version"] != _VERSION:
-        raise RegistryError(f"schema_version: esperado {_VERSION!r}, recebido {data['schema_version']!r}")
-    _relations(_entries(data, root))
+    _load(root)
