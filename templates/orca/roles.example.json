@@ -1,0 +1,6 @@
+{
+  "orchestrator": { "agent": "opencode2", "model": null },
+  "implementer": { "agent": "codex", "model": null },
+  "reviewer": { "agent": "codex", "model": null },
+  "security-auditor": { "agent": "codex", "model": null }
+}
