@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Agent Registry v1",
+  "type": "object",
+  "required": ["schema_version", "roles", "skills", "workflows"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": "1" },
+    "roles": { "type": "array", "items": { "$ref": "#/$defs/role" } },
+    "skills": { "type": "array", "items": { "$ref": "#/$defs/skill" } },
+    "workflows": { "type": "array", "items": { "$ref": "#/$defs/workflow" } }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?![\\s\\S])" },
+    "idList": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/id" }
+    },
+    "entry": {
+      "type": "object",
+      "required": ["id", "definition"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "definition": { "type": "string" },
+        "depends_on": { "$ref": "#/$defs/idList" },
+        "requirements": { "$ref": "#/$defs/idList" },
+        "restrictions": { "$ref": "#/$defs/idList" }
+      }
+    },
+    "role": {
+      "$ref": "#/$defs/entry",
+      "properties": {
+        "definition": { "pattern": "^agents/[a-z0-9][a-z0-9_-]*\\.md(?![\\s\\S])" },
+        "skills": { "$ref": "#/$defs/idList" }
+      },
+      "unevaluatedProperties": false
+    },
+    "skill": {
+      "$ref": "#/$defs/entry",
+      "properties": {
+        "definition": { "pattern": "^skills/[a-z0-9][a-z0-9_-]*/SKILL\\.md(?![\\s\\S])" }
+      },
+      "unevaluatedProperties": false
+    },
+    "workflow": {
+      "$ref": "#/$defs/entry",
+      "properties": {
+        "definition": { "pattern": "^workflows/[a-z0-9][a-z0-9_-]*\\.md(?![\\s\\S])" }
+      },
+      "unevaluatedProperties": false
+    }
+  }
+}

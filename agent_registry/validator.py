@@ -1,0 +1,168 @@
+"""Validação local do contrato estrutural e semântico do Agent Registry v1."""
+
+import json
+import re
+import stat
+from graphlib import CycleError, TopologicalSorter
+from pathlib import Path
+
+
+_VERSION = "1"
+_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+_SLUG = r"[a-z0-9][a-z0-9_-]*"
+_DEFINITIONS = {
+    "roles": rf"agents/{_SLUG}\.md",
+    "skills": rf"skills/{_SLUG}/SKILL\.md",
+    "workflows": rf"workflows/{_SLUG}\.md",
+}
+_LISTS = ("depends_on", "requirements", "restrictions")
+_DEVICE = re.compile(r"con|prn|aux|nul|(?:com|lpt)[0-9]")
+
+
+class RegistryError(ValueError):
+    """O primeiro erro do catálogo, com a localização do dado inválido."""
+
+
+def _json_object(pairs):
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise RegistryError(f"registry.json: chave JSON repetida: {key!r}")
+        obj[key] = value
+    return obj
+
+
+def _invalid_constant(value):
+    raise RegistryError(f"registry.json: constante inválida em JSON: {value}")
+
+
+def _object(obj, field, required, optional=()):
+    if not isinstance(obj, dict):
+        raise RegistryError(f"{field}: esperado objeto")
+    for key in required:
+        if key not in obj:
+            raise RegistryError(f"{field}.{key}: campo obrigatório")
+    extra = obj.keys() - set(required) - set(optional)
+    if extra:
+        raise RegistryError(f"{field}: campo desconhecido: {min(extra)!r}")
+
+
+def _array(value, field):
+    if not isinstance(value, list):
+        raise RegistryError(f"{field}: esperado array")
+    return value
+
+
+def _id(value, field):
+    if not isinstance(value, str) or not _ID.fullmatch(value):
+        raise RegistryError(f"{field}: esperado ID no formato 'a-z0-9' separado por hífens")
+
+
+def _ids(value, field):
+    seen = set()
+    for index, item in enumerate(_array(value, field)):
+        _id(item, f"{field}[{index}]")
+        if item in seen:
+            raise RegistryError(f"{field}[{index}]: ID repetido: {item!r}")
+        seen.add(item)
+
+
+def _local_file(root, relative, field):
+    """Recebe apenas segmentos já validados; nunca segue redirecionamentos."""
+    parts = relative.split("/")
+    path = root
+    for index, part in enumerate(parts):
+        if _DEVICE.fullmatch(part.split(".")[0]):
+            raise RegistryError(f"{field}: segmento reservado: {part!r}")
+        path = path / part
+        prefix = "/".join(parts[:index + 1])
+        try:
+            info = path.lstat()
+        except OSError as exc:
+            reason = "caminho inexistente" if isinstance(exc, FileNotFoundError) else "caminho inacessível"
+            raise RegistryError(f"{field}: {reason}: {prefix!r}") from exc
+        if stat.S_ISLNK(info.st_mode) or (
+            getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+        ):
+            raise RegistryError(f"{field}: link ou ponto de nova análise não permitido: {prefix!r}")
+        predicate, expected = (
+            (stat.S_ISREG, "arquivo regular") if index == len(parts) - 1
+            else (stat.S_ISDIR, "diretório")
+        )
+        if not predicate(info.st_mode):
+            raise RegistryError(f"{field}: esperado {expected}: {prefix!r}")
+    try:
+        canonical = path.resolve(strict=True)
+    except (OSError, RuntimeError) as exc:
+        raise RegistryError(f"{field}: não foi possível resolver {relative!r}") from exc
+    # Exige a mesma localização canônica, inclusive para o diretório da categoria.
+    if canonical != path:
+        raise RegistryError(f"{field}: resolução fora do caminho autorizado: {relative!r}")
+    return canonical
+
+
+def _entries(data, root):
+    catalog = {}
+    for category, pattern in _DEFINITIONS.items():
+        entries = catalog[category] = {}
+        optional = (*_LISTS, "skills") if category == "roles" else _LISTS
+        for index, entry in enumerate(_array(data[category], category)):
+            field = f"{category}[{index}]"
+            _object(entry, field, ("id", "definition"), optional)
+            entry_id = entry["id"]
+            _id(entry_id, f"{field}.id")
+            if entry_id in entries:
+                raise RegistryError(f"{field}.id: ID já cadastrado em {category}: {entry_id!r}")
+            definition = entry["definition"]
+            field = f"{category}[{entry_id}]"
+            if not isinstance(definition, str) or not re.fullmatch(pattern, definition):
+                raise RegistryError(f"{field}.definition: caminho inválido para {category}: {definition!r}")
+            for key in optional:
+                if key in entry:
+                    _ids(entry[key], f"{field}.{key}")
+            _local_file(root, definition, f"{field}.definition")
+            entries[entry_id] = entry
+    return catalog
+
+
+def _relations(catalog):
+    for category, entries in catalog.items():
+        graph = {}
+        for entry_id, entry in entries.items():
+            dependencies = entry.get("depends_on", [])
+            for dependency in dependencies:
+                if dependency not in entries:
+                    raise RegistryError(f"{category}[{entry_id}].depends_on: ID ausente em {category}: {dependency!r}")
+            graph[entry_id] = dependencies
+            if category == "roles":
+                for skill in entry.get("skills", []):
+                    if skill not in catalog["skills"]:
+                        raise RegistryError(f"roles[{entry_id}].skills: ID ausente em skills: {skill!r}")
+        try:
+            TopologicalSorter(graph).prepare()
+        except CycleError as exc:
+            cycle = " -> ".join(exc.args[1])
+            raise RegistryError(f"{category}.depends_on: ciclo: {cycle}") from exc
+
+
+def validate(root):
+    """Valida registry.json sob uma raiz local confiável; lança RegistryError."""
+    try:
+        root = Path(root).resolve(strict=True)
+    except (OSError, RuntimeError) as exc:
+        raise RegistryError("raiz: não foi possível resolver a raiz do repositório") from exc
+    path = _local_file(root, "registry.json", "registry.json")
+    try:
+        data = json.loads(
+            path.read_text(encoding="utf-8"),
+            object_pairs_hook=_json_object,
+            parse_constant=_invalid_constant,
+        )
+    except RegistryError:
+        raise
+    except (OSError, ValueError, RecursionError) as exc:
+        raise RegistryError(f"registry.json: não foi possível ler o JSON: {exc}") from exc
+    _object(data, "registry", ("schema_version", *_DEFINITIONS))
+    if data["schema_version"] != _VERSION:
+        raise RegistryError(f"schema_version: esperado {_VERSION!r}, recebido {data['schema_version']!r}")
+    _relations(_entries(data, root))

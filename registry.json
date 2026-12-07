@@ -1,0 +1,42 @@
+{
+  "schema_version": "1",
+  "roles": [
+    {
+      "id": "implementer",
+      "definition": "agents/implementer.md"
+    },
+    {
+      "id": "orchestrator",
+      "definition": "agents/orchestrator.md"
+    },
+    {
+      "id": "reviewer",
+      "definition": "agents/reviewer.md"
+    },
+    {
+      "id": "security-auditor",
+      "definition": "agents/security-auditor.md",
+      "skills": ["review-code-security"],
+      "requirements": ["explicit-owner-request", "identified-target", "defined-scope"],
+      "restrictions": ["read-only-target", "no-intrusive-tests", "no-external-access"]
+    }
+  ],
+  "skills": [
+    {
+      "id": "review-code-security",
+      "definition": "skills/review-code-security/SKILL.md"
+    }
+  ],
+  "workflows": [
+    {
+      "id": "on-demand-audit",
+      "definition": "workflows/on-demand-audit.md",
+      "requirements": ["explicit-owner-request", "identified-target", "defined-scope"],
+      "restrictions": ["read-only-target"]
+    },
+    {
+      "id": "spec-driven-delivery",
+      "definition": "workflows/spec-driven-delivery.md"
+    }
+  ]
+}
