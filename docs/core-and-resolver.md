@@ -128,6 +128,13 @@ os vínculos explícitos de metadados do repositório são parte do ambiente
 confiável (por exemplo, `.git` de worktrees vinculados, includes, diretório
 comum e objetos alternativos). Devem apontar para dados locais e estáveis;
 a API não é uma sandbox para configurações ou armazenamento Git hostis.
-No Windows, a descoberta de `git.exe` usa apenas diretórios absolutos
-explícitos do `PATH`, na ordem configurada; não busca implicitamente no
-diretório corrente.
+No Windows, a descoberta de `git.exe` percorre o `PATH` na ordem configurada.
+Só considera caminhos absolutos com letra de unidade: ignora entradas vazias,
+relativas, UNC (inclusive estendido) e namespaces de dispositivo antes de
+consultar candidatos. `GetDriveTypeW` descarta unidades de rede mapeadas e
+unidades cujo tipo não pode ser confirmado. Não há busca implícita no
+diretório corrente, nem subprocesso se não houver candidato elegível.
+Essa triagem não prova a localidade de origens indiretas: mesmo em uma
+unidade classificada como local, os diretórios, volumes e redirecionamentos
+(por exemplo, junções, links ou montagens) do `PATH` devem ser confiáveis,
+locais e estáveis.

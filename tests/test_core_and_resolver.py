@@ -211,15 +211,23 @@ class WindowsGitDiscoveryTests(CatalogFixture, unittest.TestCase):
         (self.root / ".git").mkdir()
         candidate = r"C:\trusted git\git.exe"
         stdout = [os.fsencode(self.root) + b"\n" + b"a" * 40 + b"\n", b""]
+        path = (
+            r";.;relative\bin;C:drive-relative;\root-relative;\\server\share\bin;\\?\UNC\server\share\bin;"
+            r"\\?\C:\extended;\\.\C:\device;Z:\mapped;X:\unknown;C:\missing;C:\trusted git;D:\later"
+        )
+        drives = {"Z:\\": 4, "X:\\": 0, "C:\\": 3, "D:\\": 3}
         with (
             patch.object(_provenance, "_WINDOWS", True),
-            patch.dict(os.environ, {"PATH": r";.;relative\bin;C:drive-relative;\root-relative;C:\missing;C:\trusted git;D:\later"}),
+            patch.dict(os.environ, {"PATH": path}),
+            patch.object(_provenance, "_windows_drive_type", side_effect=drives.__getitem__) as drive_type,
             patch.object(shutil, "which", return_value=r"C:\cwd\git.exe") as implicit,
             patch.object(os.path, "isfile", side_effect=lambda path: path == candidate) as probe,
             patch.object(subprocess, "run", side_effect=[SimpleNamespace(stdout=value) for value in stdout]) as run,
         ):
             result = discover(self.root)
         implicit.assert_not_called()
+        self.assertEqual([call.args[0] for call in drive_type.call_args_list],
+                         ["Z:\\", "X:\\", "C:\\", "C:\\"])
         self.assertEqual([call.args[0] for call in probe.call_args_list],
                          [r"C:\missing\git.exe", candidate])
         self.assertEqual(result["provenance"], {"commit": "a" * 40, "state": "working_copy"})
@@ -234,12 +242,34 @@ class WindowsGitDiscoveryTests(CatalogFixture, unittest.TestCase):
         with (
             patch.object(_provenance, "_WINDOWS", True),
             patch.dict(os.environ, {"PATH": r";.;relative;C:drive-relative;\root-relative;"}),
+            patch.object(_provenance, "_windows_drive_type") as drive_type,
             patch.object(shutil, "which", return_value=r"C:\cwd\git.exe") as implicit,
             patch.object(os.path, "isfile", return_value=True) as probe,
             patch.object(subprocess, "run") as run,
         ):
             result = discover(self.root)
         implicit.assert_not_called()
+        drive_type.assert_not_called()
+        probe.assert_not_called()
+        run.assert_not_called()
+        self.assertEqual(result["provenance"], {"commit": None, "state": "unavailable"})
+
+    def test_unc_device_and_mapped_drives_do_not_trigger_candidate_probes(self):
+        (self.root / ".git").mkdir()
+        path = (
+            r"\\server\share;\\?\UNC\server\share;\\?\C:\tools;\\.\PhysicalDrive0;"
+            r"\??\C:\tools;\\?\GLOBALROOT\Device\HarddiskVolume1;Z:\mapped;Q:\unknown"
+            "; //server/share;//server/share"
+        )
+        with (
+            patch.object(_provenance, "_WINDOWS", True),
+            patch.dict(os.environ, {"PATH": path}),
+            patch.object(_provenance, "_windows_drive_type", side_effect=[4, 0]) as drive_type,
+            patch.object(os.path, "isfile", return_value=True) as probe,
+            patch.object(subprocess, "run") as run,
+        ):
+            result = discover(self.root)
+        self.assertEqual([call.args[0] for call in drive_type.call_args_list], ["Z:\\", "Q:\\"])
         probe.assert_not_called()
         run.assert_not_called()
         self.assertEqual(result["provenance"], {"commit": None, "state": "unavailable"})

@@ -14,6 +14,20 @@ _OID = re.compile(rb"(?:[0-9a-f]{40}|[0-9a-f]{64})")
 _TIMEOUT = 3  # segundos por subprocesso
 _WINDOWS = os.name == "nt"
 _GIT_FAILURES = (OSError, RuntimeError, ValueError, subprocess.SubprocessError)
+_DRIVE_LETTER = re.compile(r"[A-Za-z]:")
+_LOCAL_DRIVE_TYPES = (2, 3, 5, 6)  # Removível, fixa, óptica e RAM.
+
+
+def _windows_drive_type(anchor):
+    try:
+        from ctypes import c_uint, c_wchar_p, windll
+
+        get_drive_type = windll.kernel32.GetDriveTypeW
+        get_drive_type.argtypes = (c_wchar_p,)
+        get_drive_type.restype = c_uint
+        return get_drive_type(anchor)
+    except (ImportError, AttributeError, OSError):
+        return 0  # DRIVE_UNKNOWN
 
 
 def _git_executable():
@@ -21,7 +35,10 @@ def _git_executable():
         # Não usar a busca implícita do Windows pelo diretório corrente.
         for directory in os.environ.get("PATH", "").split(";"):
             path = PureWindowsPath(directory)
-            if not path.is_absolute():
+            # is_absolute() também aceita UNC e caminhos de dispositivo.
+            if not path.is_absolute() or not _DRIVE_LETTER.fullmatch(path.drive):
+                continue
+            if _windows_drive_type(path.anchor) not in _LOCAL_DRIVE_TYPES:
                 continue
             candidate = str(path / "git.exe")
             if os.path.isfile(candidate):
