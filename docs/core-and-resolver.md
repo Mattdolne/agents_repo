@@ -101,7 +101,8 @@ volumes montados nem protege contra um ambiente ou checkout hostil.
   limpeza do checkout, autorização ou autenticidade do commit.
 - `working_copy`: há insumo ausente como blob regular naquele commit ou com
   bytes diferentes. Um arquivo não rastreado só afeta o resultado se foi
-  efetivamente lido. Não é uma revisão imutável.
+  efetivamente lido. Uma divergência comprovada prevalece mesmo que outro
+  insumo não possa ser verificado. Não é uma revisão imutável.
 - `unavailable`: não foi possível confirmar a proveniência com segurança.
   Por exemplo, Git ausente ou sem suporte a `--no-lazy-fetch`, objeto local
   indisponível, raiz diferente da do worktree ou consulta que falhou/expirou.
@@ -127,3 +128,6 @@ os vínculos explícitos de metadados do repositório são parte do ambiente
 confiável (por exemplo, `.git` de worktrees vinculados, includes, diretório
 comum e objetos alternativos). Devem apontar para dados locais e estáveis;
 a API não é uma sandbox para configurações ou armazenamento Git hostis.
+No Windows, a descoberta de `git.exe` usa apenas diretórios absolutos
+explícitos do `PATH`, na ordem configurada; não busca implicitamente no
+diretório corrente.

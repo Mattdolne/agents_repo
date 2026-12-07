@@ -5,20 +5,37 @@ import re
 import shutil
 import stat
 import subprocess
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 from .validator import _redirected
 
 
 _OID = re.compile(rb"(?:[0-9a-f]{40}|[0-9a-f]{64})")
 _TIMEOUT = 3  # segundos por subprocesso
+_WINDOWS = os.name == "nt"
+_GIT_FAILURES = (OSError, RuntimeError, ValueError, subprocess.SubprocessError)
+
+
+def _git_executable():
+    if _WINDOWS:
+        # Não usar a busca implícita do Windows pelo diretório corrente.
+        for directory in os.environ.get("PATH", "").split(";"):
+            path = PureWindowsPath(directory)
+            if not path.is_absolute():
+                continue
+            candidate = str(path / "git.exe")
+            if os.path.isfile(candidate):
+                return candidate
+        return None
+    executable = shutil.which("git")
+    return str(Path(executable).absolute()) if executable else None
 
 
 def _git_reader(root):
     marker = (root / ".git").lstat()
     if _redirected(marker) or not (stat.S_ISDIR(marker.st_mode) or stat.S_ISREG(marker.st_mode)):
         return None
-    executable = shutil.which("git.exe" if os.name == "nt" else "git")
+    executable = _git_executable()
     if executable is None:
         return None
     env = {key: value for key, value in os.environ.items() if not key.upper().startswith("GIT_")}
@@ -31,7 +48,7 @@ def _git_reader(root):
         GIT_PROTOCOL_FROM_USER="0",
     )
     command = [
-        str(Path(executable).absolute()),
+        executable,
         "--git-dir=.git",
         "--no-lazy-fetch",
         "--no-replace-objects",
@@ -48,32 +65,32 @@ def _git_reader(root):
     return run
 
 
-def _matches(run, commit, inputs):
+def _matches(run, commit, path, raw):
     # -l verifica o tamanho no banco de objetos antes de solicitar qualquer
     # blob; só lemos blobs regulares com o mesmo tamanho dos bytes limitados.
-    records = run("ls-tree", "-lz", f"{commit}^{{commit}}", "--", *inputs)
-    entries = {}
-    for record in records.split(b"\0")[:-1]:
-        header, tab, path = record.partition(b"\t")
-        mode, kind, oid, size = header.split()
-        if not tab or not _OID.fullmatch(oid):
-            raise ValueError
-        entries[path] = (mode, kind, oid, size)
-    if records and not records.endswith(b"\0"):
+    record = run("ls-tree", "-lz", f"{commit}^{{commit}}", "--", path)
+    if not record:
+        return False
+    header, tab, name = record.partition(b"\t")
+    mode, kind, oid, size = header.split()
+    if not tab or name != path.encode("ascii") + b"\0" or not _OID.fullmatch(oid):
         raise ValueError
+    if mode not in (b"100644", b"100755") or kind != b"blob":
+        return False
+    if not size.isdigit():  # Git pode informar BAD para um objeto ausente.
+        raise ValueError
+    return int(size) == len(raw) and run("cat-file", "blob", oid.decode("ascii")) == raw
 
-    matches = True
+
+def _state(run, commit, inputs):
+    state = "matches_commit"
     for path, raw in inputs.items():
-        entry = entries.get(path.encode("ascii"))
-        if entry is None:
-            matches = False
-            continue
-        mode, kind, oid, size = entry
-        if mode not in (b"100644", b"100755") or kind != b"blob":
-            matches = False
-        elif int(size) != len(raw) or run("cat-file", "blob", oid.decode("ascii")) != raw:
-            matches = False
-    return matches
+        try:
+            if not _matches(run, commit, path, raw):
+                return "working_copy"
+        except _GIT_FAILURES:
+            state = "unavailable"
+    return state
 
 
 def provenance(root, inputs):
@@ -86,7 +103,7 @@ def provenance(root, inputs):
         if not _OID.fullmatch(sha) or Path(os.fsdecode(top)).resolve(strict=True) != root:
             return result
         commit = result["commit"] = sha.decode("ascii")
-        result["state"] = "matches_commit" if _matches(run, commit, inputs) else "working_copy"
-    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):
+        result["state"] = _state(run, commit, inputs)
+    except _GIT_FAILURES:
         pass  # Falhas do Git não impedem usar o catálogo local.
     return result

@@ -6,10 +6,11 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from agent_registry import ResolverError, discover, list_components, locate, resolve
-from agent_registry import resolver
+from agent_registry import _provenance, resolver
 
 
 REPO = Path(__file__).resolve().parents[1]
@@ -205,10 +206,49 @@ class ResolverTests(CatalogFixture, unittest.TestCase):
         self.assertIn("no-intrusive-tests", role["component"]["restrictions"])
 
 
+class WindowsGitDiscoveryTests(CatalogFixture, unittest.TestCase):
+    def test_only_probes_absolute_directories_in_path_order(self):
+        (self.root / ".git").mkdir()
+        candidate = r"C:\trusted git\git.exe"
+        stdout = [os.fsencode(self.root) + b"\n" + b"a" * 40 + b"\n", b""]
+        with (
+            patch.object(_provenance, "_WINDOWS", True),
+            patch.dict(os.environ, {"PATH": r";.;relative\bin;C:drive-relative;\root-relative;C:\missing;C:\trusted git;D:\later"}),
+            patch.object(shutil, "which", return_value=r"C:\cwd\git.exe") as implicit,
+            patch.object(os.path, "isfile", side_effect=lambda path: path == candidate) as probe,
+            patch.object(subprocess, "run", side_effect=[SimpleNamespace(stdout=value) for value in stdout]) as run,
+        ):
+            result = discover(self.root)
+        implicit.assert_not_called()
+        self.assertEqual([call.args[0] for call in probe.call_args_list],
+                         [r"C:\missing\git.exe", candidate])
+        self.assertEqual(result["provenance"], {"commit": "a" * 40, "state": "working_copy"})
+        self.assertEqual(run.call_count, 2)
+        for call in run.call_args_list:
+            self.assertEqual(call.args[0][0], candidate)
+            self.assertEqual(call.kwargs["cwd"], self.root)
+            self.assertIs(call.kwargs["shell"], False)
+
+    def test_no_executable_lookup_or_subprocess_for_empty_or_relative_paths(self):
+        (self.root / ".git").mkdir()
+        with (
+            patch.object(_provenance, "_WINDOWS", True),
+            patch.dict(os.environ, {"PATH": r";.;relative;C:drive-relative;\root-relative;"}),
+            patch.object(shutil, "which", return_value=r"C:\cwd\git.exe") as implicit,
+            patch.object(os.path, "isfile", return_value=True) as probe,
+            patch.object(subprocess, "run") as run,
+        ):
+            result = discover(self.root)
+        implicit.assert_not_called()
+        probe.assert_not_called()
+        run.assert_not_called()
+        self.assertEqual(result["provenance"], {"commit": None, "state": "unavailable"})
+
+
 class GitTests(CatalogFixture, unittest.TestCase):
     def setUp(self):
         super().setUp()
-        self.exe = shutil.which("git.exe" if os.name == "nt" else "git")
+        self.exe = _provenance._git_executable()
         if not self.exe:
             self.skipTest("Git indisponível")
         self.env = {key: value for key, value in os.environ.items() if not key.upper().startswith("GIT_")}
@@ -265,18 +305,31 @@ class GitTests(CatalogFixture, unittest.TestCase):
         self.check_state("matches_commit")
 
     def test_missing_git_executable_does_not_prevent_resolution(self):
-        with patch("agent_registry._provenance.shutil.which", return_value=None):
+        with patch.object(_provenance, "_git_executable", return_value=None):
             result = resolve(self.root, "roles", "target", include_markdown=True)
         self.assertEqual(result["markdown"].encode("utf-8"), TEXT)
         self.assertEqual(result["provenance"], {"commit": None, "state": "unavailable"})
 
-    def test_missing_blob_preserves_observable_sha_without_claiming_match(self):
-        oid = self.git("rev-parse", f"HEAD:{ROLE}").strip().decode("ascii")
+    def remove_blob(self, path):
+        oid = self.git("rev-parse", f"HEAD:{path}").strip().decode("ascii")
         blob = self.root / ".git" / "objects" / oid[:2] / oid[2:]
         blob.chmod(stat.S_IREAD | stat.S_IWRITE)
         blob.unlink()
+
+    def test_missing_blob_preserves_observable_sha_without_claiming_match(self):
+        self.remove_blob(ROLE)
         self.check_state("unavailable", True)
         self.check_state("matches_commit")
+
+    def test_changed_manifest_wins_over_unavailable_definition_blob(self):
+        self.remove_blob(ROLE)
+        self.manifest.write_bytes(self.manifest.read_bytes() + b"\n")
+        self.check_state("working_copy", True)
+
+    def test_changed_definition_wins_over_unavailable_manifest_blob(self):
+        self.remove_blob("registry.json")
+        (self.root / ROLE).write_bytes(TEXT[:-1] + b"X")
+        self.check_state("working_copy", True)
 
     def test_ambient_git_redirects_are_ignored(self):
         with patch.dict(os.environ, {
