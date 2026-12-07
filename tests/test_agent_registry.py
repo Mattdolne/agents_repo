@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import subprocess
 import tempfile
 import unittest
@@ -9,6 +10,7 @@ from agent_registry.validator import RegistryError, validate
 
 
 REPO = Path(__file__).resolve().parents[1]
+SCHEMA = REPO / "schemas" / "agent-registry-v1.schema.json"
 
 
 class RepositoryTests(unittest.TestCase):
@@ -29,8 +31,7 @@ class RepositoryTests(unittest.TestCase):
         self.assertEqual(auditor["skills"], ["review-code-security"])
         self.assertIn("explicit-owner-request", auditor["requirements"])
         self.assertIn("explicit-owner-request", workflow["requirements"])
-        schema_path = REPO / "schemas" / "agent-registry-v1.schema.json"
-        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
         self.assertEqual(schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
         self.assertEqual(schema["properties"]["schema_version"]["const"], data["schema_version"])
 
@@ -147,8 +148,36 @@ class FixtureTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.data["roles"][0]["definition"] = path
                 self.rejects(r"roles\[one\]\.definition: caminho inválido")
-        self.data["roles"][0]["definition"] = "agents/con.md"
-        self.rejects(r"roles\[one\]\.definition: segmento reservado")
+
+    def test_definition_patterns_match_validator_for_reserved_names(self):
+        schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
+        reserved = {"con", "prn", "aux", "nul"} | {
+            f"{prefix}{digit}" for prefix in ("com", "lpt") for digit in range(10)
+        }
+        allowed = ("com", "lpt", "con-x", "prn2", "auxiliary", "null", "com10", "lpt0_x", "x-nul")
+        for category, kind, template in (
+            ("roles", "role", "agents/{}.md"),
+            ("skills", "skill", "skills/{}/SKILL.md"),
+            ("workflows", "workflow", "workflows/{}.md"),
+        ):
+            pattern = schema["$defs"][kind]["properties"]["definition"]["pattern"]
+            entry = self.data[category][0]
+            original = entry["definition"]
+            for slug in (*sorted(reserved), *allowed):
+                with self.subTest(category=category, slug=slug):
+                    definition = entry["definition"] = template.format(slug)
+                    match = re.search(pattern, definition)
+                    if slug in reserved:
+                        self.assertIsNone(match)
+                        self.rejects(r"\.definition: segmento reservado")
+                    else:
+                        self.assertIsNotNone(match)
+                        path = self.root / definition
+                        path.parent.mkdir(parents=True, exist_ok=True)
+                        path.write_text("# Definição\n", encoding="utf-8")
+                        self.save()
+                        validate(self.root)
+            entry["definition"] = original
 
     def test_missing_definition_and_non_regular_target(self):
         target = self.root / "agents" / "one.md"

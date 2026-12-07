@@ -31,7 +31,7 @@
     "role": {
       "$ref": "#/$defs/entry",
       "properties": {
-        "definition": { "pattern": "^agents/[a-z0-9][a-z0-9_-]*\\.md(?![\\s\\S])" },
+        "definition": { "pattern": "^agents/(?!(?:con|prn|aux|nul|(?:com|lpt)[0-9])\\.)[a-z0-9][a-z0-9_-]*\\.md(?![\\s\\S])" },
         "skills": { "$ref": "#/$defs/idList" }
       },
       "unevaluatedProperties": false
@@ -39,14 +39,14 @@
     "skill": {
       "$ref": "#/$defs/entry",
       "properties": {
-        "definition": { "pattern": "^skills/[a-z0-9][a-z0-9_-]*/SKILL\\.md(?![\\s\\S])" }
+        "definition": { "pattern": "^skills/(?!(?:con|prn|aux|nul|(?:com|lpt)[0-9])/)[a-z0-9][a-z0-9_-]*/SKILL\\.md(?![\\s\\S])" }
       },
       "unevaluatedProperties": false
     },
     "workflow": {
       "$ref": "#/$defs/entry",
       "properties": {
-        "definition": { "pattern": "^workflows/[a-z0-9][a-z0-9_-]*\\.md(?![\\s\\S])" }
+        "definition": { "pattern": "^workflows/(?!(?:con|prn|aux|nul|(?:com|lpt)[0-9])\\.)[a-z0-9][a-z0-9_-]*\\.md(?![\\s\\S])" }
       },
       "unevaluatedProperties": false
     }
