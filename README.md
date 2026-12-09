@@ -35,3 +35,7 @@ executáveis desse venv e indique seu checkout de catálogo:
 
 Veja o [changelog](CHANGELOG.md) para mudanças e o guia para pinning,
 configuração, diagnóstico, atualização, rollback e release manual.
+
+## Evolução do projeto
+
+O [índice de especificações](docs/specs/README.md) registra as entregas, seus SHAs e o plano de consolidação. As specs não alteram os papéis nem autorizam publicação por si mesmas.
