@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "registry": {
+      "type": "stdio",
+      "command": "<absolute-venv-python>",
+      "args": ["-B", "-m", "agent_registry.mcp_server", "--root", "<absolute-catalog>"]
+    }
+  }
+}

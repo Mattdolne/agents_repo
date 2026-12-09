@@ -16,4 +16,5 @@ Papéis reutilizáveis para planejar, implementar, revisar e auditar projetos. E
 3. Envie o Markdown de cada papel junto com o respectivo briefing, ou use o [adaptador para Orca](templates/orca/README.md). No Orca, o harness e o modelo de cada papel ficam em um arquivo de configuração local do projeto, não em `agents/`.
 
 Para consultar ou validar o catálogo local, use a [CLI do Agent Registry](docs/cli.md)
-ou o [servidor MCP stdio opcional](docs/mcp-server.md).
+ou o [servidor MCP stdio opcional](docs/mcp-server.md). Consulte o
+[guia de interoperabilidade](docs/interoperability.md) para escolher e verificar a integração.

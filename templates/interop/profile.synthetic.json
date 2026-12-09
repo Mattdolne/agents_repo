@@ -1,0 +1,11 @@
+{
+  "contract_version": "1",
+  "id": "synthetic-direct-reader",
+  "synthetic": true,
+  "capabilities": {
+    "read_definitions": {"state": "demonstrated", "evidence": "Illustrative fixture only; assumes a local file reader."},
+    "query_catalog": {"state": "demonstrated", "evidence": "Illustrative fixture only; assumes access to the CLI."},
+    "mcp_stdio": {"state": "unavailable", "evidence": "The fictional environment has no MCP client."},
+    "skill_discovery": {"state": "unknown"}
+  }
+}

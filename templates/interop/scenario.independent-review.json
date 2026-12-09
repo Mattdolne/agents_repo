@@ -1,0 +1,10 @@
+{
+  "contract_version": "1",
+  "id": "independent-review",
+  "purpose": "independent_review",
+  "required": [
+    "role_session", "consumer_instructions",
+    "separate_session", "separate_checkout", "pinned_revision"
+  ],
+  "optional": ["query_catalog", "mcp_stdio"]
+}

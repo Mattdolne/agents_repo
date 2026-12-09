@@ -1,0 +1,7 @@
+{
+  "contract_version": "1",
+  "id": "local-retrieval",
+  "purpose": "retrieval",
+  "required": ["read_definitions", "query_catalog"],
+  "optional": ["mcp_stdio", "skill_discovery"]
+}

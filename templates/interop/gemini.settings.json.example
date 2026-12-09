@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "registry": {
+      "command": "<absolute-venv-python>",
+      "args": ["-B", "-m", "agent_registry.mcp_server", "--root", "<absolute-catalog>"],
+      "cwd": "<absolute-trusted-code-checkout>",
+      "trust": false
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "registry": {
+        "type": "local",
+        "command": ["<absolute-venv-python>", "-B", "-m", "agent_registry.mcp_server", "--root", "<absolute-catalog>"],
+        "cwd": "<absolute-trusted-code-checkout>",
+        "protocol": "legacy"
+      }
+    }
+  }
+}
