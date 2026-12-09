@@ -18,6 +18,7 @@ CAPABILITIES = {
     "supervised_dispatch": "Dispatch authorized roles and receive their identifiable results.",
 }
 STATES = ("demonstrated", "unavailable", "unknown")
+RETRIEVAL_CAPABILITIES = {"read_definitions", "query_catalog", "mcp_stdio"}
 REVIEW_CAPABILITIES = {"separate_session", "separate_checkout", "pinned_revision"}
 
 
@@ -54,6 +55,8 @@ def evaluate(profile, scenario):
     optional = _requirements(scenario["optional"])
     if not required or required & optional:
         raise ValueError("Required capabilities must be nonempty and disjoint from optional ones.")
+    if scenario["purpose"] == "retrieval" and not required & RETRIEVAL_CAPABILITIES:
+        raise ValueError("Retrieval requires at least one retrieval capability in required.")
     minimum = {
         "retrieval": set(),
         "role_session": {"role_session", "consumer_instructions"},

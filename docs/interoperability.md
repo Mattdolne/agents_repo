@@ -21,11 +21,17 @@ dispara auditoria.
 1. Escolha o cenário e o menor caminho que atende à necessidade. Confirme a
    [evidência da versão](interop-evidence.md), não apenas flags ou documentação.
 2. Defina o arquivo de configuração no formato nativo, local ao consumidor ou
-   em um perfil descartável. Há [exemplos](../templates/interop/) para OpenCode
-   2 (`opencode.json`/`opencode.jsonc`, `mcp.servers`), Codex (`config.toml`
-   local ou `.codex/config.toml` em projeto confiável), Gemini CLI
-   (`.gemini/settings.json`, `mcpServers`) e Claude Code (`.mcp.json`, com
-   aprovação do projeto quando exigida). Substitua os marcadores pelos caminhos
+   em um perfil descartável. O [exemplo OpenCode 2](../templates/interop/README.md#opencode-2)
+   (`opencode.json`/`opencode.jsonc`, `mcp.servers`) é uma referência de
+   formato, **não validada como integração no OpenCode 2.4.1**: o host
+   detectou o arquivo, mas não registrou o servidor MCP a partir dele nem
+   descobriu nativamente a Skill no fixture. Use a leitura direta ou o
+   Core/CLI, caminhos verificados sem MCP. Entre os harnesses testados,
+   chamadas MCP reais foram confirmadas no [Codex](interop-evidence.md#procedimentos-e-resultados).
+   Há outros exemplos na [pasta de templates](../templates/interop/):
+   Codex (`config.toml` local ou `.codex/config.toml` em projeto confiável),
+   Gemini CLI (`.gemini/settings.json`, `mcpServers`) e Claude Code
+   (`.mcp.json`, com aprovação do projeto quando exigida). Substitua os marcadores pelos caminhos
    absolutos de um venv com o extra MCP e de um catálogo local confiável.
    No Windows, caminhos com `/` evitam escapes de `\` em JSON e TOML. Se
    `agent_registry` não estiver instalado no venv, inicie de um checkout de
@@ -36,9 +42,9 @@ dispara auditoria.
 3. Sem MCP, indique na tarefa os caminhos de origem ou obtenha a definição com
    `show roles <id>`, `show skills <id>` e `show workflows <id>` da [CLI](cli.md).
    Para descoberta nativa de Skills, aponte o host para a origem quando houver
-   seleção de fonte (por exemplo, `skills: ["<caminho>/skills"]` no OpenCode 2).
-   Se isso não for possível sem duplicação ou colisão de IDs, recupere
-   explicitamente o `SKILL.md` original. Não instale uma Skill com o mesmo ID
+   seleção de fonte e a descoberta tiver sido verificada. Quando faltar essa
+   prova, como no OpenCode 2.4.1, ou houver risco de duplicação ou colisão de IDs,
+   recupere explicitamente o `SKILL.md` original. Não instale uma Skill com o mesmo ID
    só para sobrepor a do projeto. Em Gemini, mantenha o contexto nativo
    `GEMINI.md` ou configure a lista de nomes de contexto
    ([referência](https://geminicli.com/docs/cli/settings/)) sem eliminar as
@@ -103,7 +109,12 @@ sessão de modelo), `consumer_instructions` (instruções locais aplicadas),
 `supervised_dispatch` (despacho e retorno identificáveis).
 
 `purpose` é `retrieval`, `role_session`, `independent_review` ou
-`orchestration`. Sessão exige `role_session` e `consumer_instructions`;
+`orchestration`. Em `retrieval`, `required` precisa incluir ao menos uma
+rota de recuperação: `read_definitions`, `query_catalog` ou `mcp_stdio`.
+Uma rota somente em `optional` não satisfaz essa regra. Um cenário bem
+formado ainda resulta em `incomplete` quando a rota obrigatória está
+indisponível ou desconhecida no perfil. Sessão exige `role_session` e
+`consumer_instructions`;
 revisão independente exige também as três propriedades de isolamento e
 fixação; orquestração exige também `supervised_dispatch`. Se um workflow
 orquestrado incluir revisão independente, avalie ambos os cenários; as três

@@ -31,6 +31,35 @@ class CompatibilityTests(unittest.TestCase):
         self.assertEqual(result["optional"], {"skill_discovery": "unknown"})
         self.assertEqual(result["authorization"], "not_evaluated")
 
+    def test_retrieval_rejects_routes_that_are_only_optional(self):
+        scenario = dict(self.retrieval, required=["supervised_dispatch"],
+                        optional=["read_definitions", "query_catalog", "mcp_stdio"])
+        with self.assertRaisesRegex(ValueError, "Retrieval requires"):
+            evaluate(self.profile, scenario)
+
+    def test_retrieval_accepts_each_route_as_the_only_requirement(self):
+        for route in ("read_definitions", "query_catalog", "mcp_stdio"):
+            with self.subTest(route=route):
+                scenario = dict(self.retrieval, required=[route], optional=[])
+                profile = dict(self.profile, capabilities={
+                    route: {"state": "demonstrated", "evidence": "Synthetic route observation"},
+                })
+                result = evaluate(profile, scenario)
+                self.assertEqual(result["status"], "synthetic_match")
+                self.assertEqual(result["required"], {route: "demonstrated"})
+
+    def test_retrieval_without_evidence_is_incomplete(self):
+        for route in ("read_definitions", "query_catalog", "mcp_stdio"):
+            with self.subTest(route=route):
+                scenario = dict(self.retrieval, required=[route], optional=[])
+                profile = dict(self.profile, capabilities={})
+                result = evaluate(profile, scenario)
+                self.assertEqual(result["status"], "incomplete")
+                self.assertEqual(result["missing_required"], {route: "unknown"})
+                profile["capabilities"][route] = {"state": "demonstrated"}
+                with self.assertRaisesRegex(ValueError, "require evidence"):
+                    evaluate(profile, scenario)
+
     def test_cen_07_independence_cannot_be_weakened_or_inferred(self):
         self.profile["capabilities"].update({
             key: {"state": "demonstrated", "evidence": "fixture, not an actual observation"}
