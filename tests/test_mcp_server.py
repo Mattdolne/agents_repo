@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 import shutil
@@ -147,6 +148,7 @@ class MCPServerTests(unittest.IsolatedAsyncioTestCase):
                         schema["properties"] = {"id": {"type": "string", "description": "ID cadastrado no catálogo."}}
                         schema["required"] = ["id"]
                     self.assertEqual(tool.input_schema, schema)
+                    self.assertIsNone(tool.output_schema)
                     response = await client.call_tool(tool.name, None if component_id is None else {"id": component_id})
                     self.assert_payload(response, expected)
                     if tool.name == "validate_registry":
@@ -235,6 +237,77 @@ class MCPServerTests(unittest.IsolatedAsyncioTestCase):
             self.catalog["roles"][0]["definition"] = ROLE
             self.save()
             self.assert_payload(await client.call_tool("validate_registry", {}), validate_catalog(self.root))
+
+    async def test_non_object_params_are_rejected_on_the_wire_before_dispatch(self):
+        # O cliente tipado não consegue emitir o envelope inválido. O middleware
+        # do subprocesso falha se algum desses IDs chegar ao dispatcher do SDK.
+        launcher = """
+from agent_registry import mcp_server
+
+original = mcp_server._server
+
+def watched(root):
+    server = original(root)
+
+    async def observe(ctx, next_handler):
+        if ctx.method == "tools/call" and ctx.request_id not in (None, "valid-tool"):
+            raise AssertionError("Envelope inválido chegou ao dispatcher.")
+        return await next_handler(ctx)
+
+    server.middleware.append(observe)
+    return server
+
+mcp_server._server = watched
+raise SystemExit(mcp_server.main())
+"""
+        proc = await asyncio.create_subprocess_exec(
+            sys.executable, "-B", "-c", launcher, "--root", str(self.root), cwd=REPO,
+            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+        )
+
+        async def send(method, params, **fields):
+            frame = {"jsonrpc": "2.0", "method": method, "params": params, **fields}
+            proc.stdin.write((json.dumps(frame) + "\n").encode("utf-8"))
+            await proc.stdin.drain()
+
+        async def response():
+            line = await asyncio.wait_for(proc.stdout.readline(), timeout=10)
+            self.assertTrue(line, "stdout fechou antes da resposta JSON-RPC")
+            return json.loads(line)
+
+        try:
+            await send("initialize", {
+                "protocolVersion": "2025-11-25", "capabilities": {},
+                "clientInfo": {"name": "wire-test", "version": "1"},
+            }, id=1)
+            initialized = await response()
+            self.assertEqual(initialized["id"], 1)
+            self.assertEqual(initialized["result"]["protocolVersion"], "2025-11-25")
+            await send("notifications/initialized", {})
+
+            for request_id, params in ((2, ["private-token"]), ("wire-id", "private-token"),
+                                       (3, 123), (4, False), (5, None)):
+                with self.subTest(params=params):
+                    await send("tools/call", params, id=request_id)
+                    self.assertEqual(await response(), {
+                        "jsonrpc": "2.0", "id": request_id,
+                        "error": {"code": -32602, "message": "params deve ser um objeto."},
+                    })
+
+            await send("tools/call", ["private-token"])
+            await send("tools/call", {"name": "validate_registry"}, id="valid-tool")
+            valid = await response()
+            self.assertEqual(valid["id"], "valid-tool")
+            self.assertEqual(valid["result"]["structuredContent"], validate_catalog(self.root))
+            proc.stdin.close()
+            stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=10)
+            self.assertEqual(proc.returncode, 0)
+            self.assertEqual(stdout, b"")
+            self.assertEqual(stderr, b"")
+        finally:
+            if proc.returncode is None:
+                proc.kill()
+                await proc.communicate()
 
     def test_root_is_required_and_startup_diagnostics_are_not_on_stdout(self):
         from mcp import ClientSession  # Exige o SDK também nesta seleção explícita.

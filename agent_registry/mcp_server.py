@@ -8,14 +8,19 @@ from contextlib import redirect_stdout
 from functools import partial
 from importlib.metadata import version
 
+from anyio import wrap_file
 from jsonschema import Draft202012Validator
 from mcp import MCPError
 from mcp.server.lowlevel import Server
 from mcp.server.stdio import stdio_server
+from mcp.shared.message import SessionMessage
 from mcp_types import (
     INTERNAL_ERROR,
     INVALID_PARAMS,
+    JSONRPC_VERSION,
     CallToolResult,
+    ErrorData,
+    JSONRPCError,
     ListToolsResult,
     TextContent,
     Tool,
@@ -102,9 +107,50 @@ def _result(data, *, is_error=False):
     )
 
 
+def _invalid_tool_envelope(line):
+    try:
+        request = json.loads(line)
+    except (ValueError, RecursionError):
+        return None
+    if (
+        not isinstance(request, dict)
+        or request.get("jsonrpc") != JSONRPC_VERSION
+        or request.get("method") != "tools/call"
+        or "params" not in request
+        or isinstance(request["params"], dict)
+        or "result" in request
+        or "error" in request
+    ):
+        return None
+    request_id = request.get("id")
+    if type(request_id) not in (int, str):
+        return None  # Não responde a notificações nem tenta adivinhar IDs inválidos.
+    if isinstance(request_id, str):
+        try:
+            request_id.encode("utf-8")
+        except UnicodeEncodeError:
+            return None
+    return JSONRPCError(
+        jsonrpc=JSONRPC_VERSION, id=request_id,
+        error=ErrorData(code=INVALID_PARAMS, message="params deve ser um objeto."),
+    )
+
+
 async def _run(root):
     server = _server(root)
-    async with stdio_server() as (read, write):
+    sys.stdin.reconfigure(encoding="utf-8", errors="replace")
+
+    async def input_lines():
+        async for line in wrap_file(sys.stdin):
+            # O parser stdio do SDK perde a correlação quando rejeita params.
+            # Só esse caso é interceptado; o SDK ainda lê e escreve os envelopes.
+            error = _invalid_tool_envelope(line)
+            if error is None:
+                yield line
+            else:
+                await write.send(SessionMessage(error))
+
+    async with stdio_server(stdin=input_lines()) as (read, write):
         await server.run(read, write, server.create_initialization_options())
 
 

@@ -11,7 +11,7 @@ de configuração no consumidor.
 Use um checkout confiável e um ambiente virtual separado do consumidor e do
 catálogo. O extra `mcp` do projeto (`.[mcp]`, ao instalar uma cópia local do
 pacote) fixa as dependências diretas: o SDK oficial Python MCP `2.3.0`, seus
-tipos `mcp-types 2.3.0` e `jsonschema 4.26.0`. Não instale extras do SDK;
+tipos `mcp-types 2.3.0`, `jsonschema 4.26.0` e `anyio 4.16.0`. Não instale extras do SDK;
 Inspector, utilitário `mcp` e servidor HTTP não são necessários.
 
 Para reproduzir as dependências transitivas verificadas em **Windows x64 /
@@ -77,6 +77,8 @@ URI, comando ou ref Git. Todas as ferramentas rejeitam campos adicionais.
 As listagens delegam a `list_components`; as consultas por ID delegam a
 `resolve`. O resultado estruturado (`structuredContent`) preserva os
 objetos do Core, incluindo `schema_version` e `provenance` onde aplicável.
+`tools/list` anuncia `inputSchema`, mas não anuncia `outputSchema`: o
+contrato de saída é o do Core, não um segundo schema mantido pelo servidor.
 `validate_registry` delega a `validate_catalog`, sem descoberta, leitura de
 Markdown ou consulta ao Git. `get_version` usa `discover` para obter
 `schema_version` e `provenance`, a versão do software (`version`, também em
@@ -93,7 +95,10 @@ obter metadados ou códigos de erro.
 Tipos, campos obrigatórios e chaves extras dos argumentos seguem o
 `inputSchema` anunciado. Um nome de ferramenta desconhecido em
 `tools/call` ou argumentos incompatíveis são erros JSON-RPC `-32602`
-(`Invalid params`). IDs bem tipados são conferidos pelo Core: por exemplo,
+(`Invalid params`). Uma requisição `tools/call` com ID de protocolo válido
+e `params` presente mas não objeto recebe o mesmo erro com seu ID, sem
+chegar à ferramenta. Notificações não recebem resposta. IDs de catálogo
+bem tipados são conferidos pelo Core: por exemplo,
 um ID com sintaxe inválida produz `invalid_input` e um ID válido ausente
 produz `not_found`. Falhas de domínio são resultados MCP com `isError: true`
 e objeto com `code` e `message` sanitizados, sem devolver entrada bruta ou
