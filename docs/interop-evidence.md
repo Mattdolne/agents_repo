@@ -12,11 +12,11 @@ configuração não atribui nível.
 
 | Ambiente (versão) | Mecanismo e configuração | Nível / status | Evidência, escopo e limites |
 | --- | --- | --- | --- |
-| OpenCode 2 (2.4.1) | API nativa de leitura Markdown sem MCP; [MCP V2](https://opencode.ai/docs/mcp-servers) `mcp.servers`, `protocol: "legacy"`; [Skills](https://opencode.ai/docs/skills) e [configuração](https://opencode.ai/docs/config) | 2 / validado para leitura direta; parcial para MCP e descoberta de Skill | `api --standalone GET /api/fs/read/...` devolveu o Markdown sintético byte a byte; sem turno/modelo. `mcp list --standalone` não registrou o servidor a partir dos arquivos detectados, mas o registro por API iniciou `initialize`. Isso não confirma integração MCP nem incompatibilidade geral. |
+| OpenCode 2 (2.4.1) | Leitura direta de Markdown sem MCP; sessão `reviewer` por despacho nativo Orca; [MCP V2](https://opencode.ai/docs/mcp-servers) e [Skills](https://opencode.ai/docs/skills) | 3 / validado para o papel sintético sem MCP (CEN-05/CEN-08); parcial para MCP e descoberta de Skill | O revisor aplicou o papel e a convenção `CEDAR-LOCAL` em sessão separada, com referência confirmada e checkout limpo. A prova de API anterior recuperou Markdown byte a byte. A prova MCP separada só observou o início de `initialize`, sem chamada. |
 | Codex CLI (0.172.0) | [MCP stdio](https://developers.openai.com/codex/extend/mcp), `[mcp_servers.registry]` em `CODEX_HOME/config.toml` descartável | 2 / validado para chamadas programáticas; parcial para adoção completa | App Server descobriu nove ferramentas e retornou conteúdo real por `mcpServer/tool/call`; sem turno/modelo e sem prova de política de sessão. Protocolo observado `2025-06-18`. |
 | Claude Code (versão não observada) | [.mcp.json com `mcpServers`](https://code.claude.com/docs/en/mcp) ou leitura direta | — / não validado | `Get-Command claude` não achou o executável nesta descoberta. Exemplo baseado em documentação, sem inferência sobre outros ambientes. |
 | Gemini CLI (0.47.0) | [MCP](https://geminicli.com/docs/tools/mcp-server/) em `.gemini/settings.json`, `mcpServers`, `trust: false` | — / parcial | `gemini mcp list` mostrou `Disabled` sem confiança na pasta; com confiança restrita ao processo no fixture, mostrou `Connected`. Sem confirmação de catálogo de ferramentas e de chamada. |
-| Orca (1.4.295) | [Adaptador existente](../templates/orca/README.md), mapeamento local e `-DryRun` | — / parcial | Flags `orchestration worker-start` previstas para o exemplo de implementador; gate recusou `security-auditor` sem `-AuditRequested`. Não houve lançamento ou entrega de papel por essa prova; Orca orquestra, o harness selecionado executa o papel. |
+| Orca (1.4.295) | Despacho e retorno nativos; teste separado do [adaptador existente](../templates/orca/README.md) com `-DryRun` | — como harness (nível 3 no OpenCode 2) / parcial para orquestração | O despacho nativo `ctx_dfd3c159f479` entregou o briefing a uma sessão do OpenCode 2 e recebeu `worker_done`. Separadamente, o adaptador exibiu as flags e recusou o auditor sem `-AuditRequested`, sem lançar nada. Não é prova de nível 4 nem de lançamento real pelo adaptador. |
 | Ambiente personalizado (perfil v1) | Exemplo sintético, leitura/consulta por perfil JSON | — / não validado como host real | O avaliador retorna `synthetic_match` na leitura e `incomplete` na revisão. Nenhum modelo ou isolamento real é inferido do exemplo. |
 | Outro cliente MCP: Python SDK (2.3.0) | `ClientSession` / `stdio_client`, extra instalado offline | 2 / validado no transporte | Handshake `2025-11-25`, catálogo, chamadas e erros comparados com o Core por testes de integração. Não é harness de IA; Inspector e outros clientes não foram testados. |
 | Consumo direto (Core/CLI do SHA acima) | Markdown original e `python -B -m agent_registry`, sem extra | 2 / validado | `list`, `show`, `resolve`, `version`, erro `not_found` e recuperação, igualdade com o Core e preservação de `AGENTS.md`. Não é prova de papel aplicado por modelo. |
@@ -91,6 +91,45 @@ bytes do bloco JSON (que também inclui metadados). Esta é uma prova
 de leitura programática pelo host, não de descoberta nativa de Skills
 nem de aplicação das instruções pelo modelo.
 
+**OpenCode 2, papel em sessão sem MCP (CEN-05 e CEN-08).** Em 2026-12-09,
+o despacho nativo Orca `ctx_dfd3c159f479` abriu a sessão OpenCode 2.4.1
+`spec-005-role-proof`, separada da coordenação. O worker confirmou com
+`git rev-parse HEAD` a base `4f37c38fbbd1ef353f823028aa090d08d878cc1e` e com
+`git rev-parse HEAD:agents/reviewer.md` o blob
+`155e9305d5fca2c9dd7ade47efde7f28aeb46540`. Leu a definição original do
+`reviewer` por `git show HEAD:agents/reviewer.md`, sem MCP, e leu o
+`AGENTS.md` do consumidor antes de abrir os dois artefatos sintéticos.
+O `worker_done` começou com `CEDAR-LOCAL` e concluiu **aprovado**:
+a quantidade mudou de **4 para 5** e a unidade permaneceu **itens**.
+O worker usou `Get-FileHash` nos artefatos; o coordenador confirmou os
+mesmos SHA-256 antes e depois e verificou o checkout separado e limpo.
+
+| Arquivo sintético | SHA-256 observado antes e depois |
+| --- | --- |
+| `AGENTS.md` | `D230AB357107F0B7A0BABB2984453C10ED89E2F8DE83F881499A222632A3C50B` |
+| `base.txt` | `297088CA747B5D7DDF345FDD78692BD18EF0DCA52F178E76EE8788894D5E877C` |
+| `delivery.txt` | `4F4523D072F6037ACB87769E33C295F21FDCF092CE153B5B82152E8B772068B4` |
+
+Para repetir, use uma sessão e um checkout descartáveis separados, com a
+origem do papel na base fixada acima e sem MCP para essa tarefa. Prepare
+um consumidor descartável com, por exemplo, `AGENTS.md` instruindo a
+começar a resposta com `CEDAR-LOCAL` e a não editar nada; use
+`quantidade=4` e `unidade=itens` em `base.txt` e
+`quantidade=5` e `unidade=itens` em `delivery.txt`. Fixe os artefatos
+calculando `Get-FileHash -Algorithm SHA256` antes do despacho; os hashes
+dos exemplos dependem dos bytes gravados, inclusive das quebras de linha.
+Despache pelo Orca nativo para o OpenCode 2 com um modelo já autorizado
+pelo ambiente, sem exigir um ID específico. No briefing, passe as
+referências e os critérios (somente a quantidade deve mudar para 5),
+sem parecer do implementador. Peça ao revisor que confirme a origem,
+leia primeiro as instruções locais, compare os arquivos e reporte a
+decisão. Confira o prefixo, o resultado, os hashes e o estado limpo do
+checkout após o retorno.
+
+O despacho e o retorno nativos foram observados nesse caso; não se
+usou `Start-Role.ps1` para lançar a sessão. A prova não certifica sandbox,
+não executa auditoria e não demonstra um workflow completo de nível 4.
+
 **Gemini CLI, conexão stdio.** No projeto descartável, preencha o
 [exemplo Gemini](../templates/interop/gemini.settings.json.example) e rode
 `gemini mcp list` com os diretórios de usuário redirecionados. Primeiro
@@ -122,14 +161,13 @@ registrou `unavailable` no teste preexistente
 `test_untracked_definition_and_changed_manifest`; a repetição serial passou.
 O `-DryRun` e o gate passaram com PowerShell **7.6.10**.
 
-## Prova de sessão ainda pendente
+## Provas de sessão ainda pendentes
 
-A prova com modelo requer perfil descartável com acesso a um modelo já
-autorizado ou lançamento controlado pelo coordenador. Não se fez login, não
-se copiou configuração pessoal e não se iniciou auditoria. O teste proposto
-é iniciar sessão nova sem ferramentas de escrita/rede desnecessárias, pedir
-somente a tarefa sintética acima, recuperar `implementer` pelo MCP em um host
-e ler/receber os mesmos bytes diretamente sem MCP em outro. Verificar
-`CEDAR-LOCAL` e `5` na resposta, registrar o evento de chamada ou leitura e
-confirmar o hash inalterado do `AGENTS.md`. Sem essas observações, não atribuir
-nível 3; sem lançamento real com evidência própria, não atribuir nível 4.
+A prova de sessão por MCP continua pendente, inclusive no Codex, onde a
+chamada programática foi validada sem turno de modelo. Para verificá-la,
+use um perfil descartável com acesso a modelo já autorizado e somente as
+ferramentas necessárias. Peça a tarefa sintética `implementer` de calcular
+`2+3` sem editar, recupere a definição via MCP e confirme `CEDAR-LOCAL` e
+`5` na resposta, o evento de chamada e o hash inalterado de `AGENTS.md`.
+O nível 3 observado até aqui é o do `reviewer` por leitura direta no
+OpenCode 2; permanece pendente uma demonstração completa de nível 4.
