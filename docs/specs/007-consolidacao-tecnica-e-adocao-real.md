@@ -1,6 +1,6 @@
 # SPEC-007 — Consolidação técnica e adoção real
 
-**Estado:** planejamento iniciado; implementação ainda não despachada.
+**Estado:** diagnóstico documental concluído; implementação não iniciada; validação local bloqueada até a retomada no CachyOS do responsável.
 
 **Base:** [`9a341d6335e6b547341d69251cc5c53ff8ee5c36`](https://github.com/Mattdolne/agents_repo/commit/9a341d6335e6b547341d69251cc5c53ff8ee5c36), `main` local e remota observadas, com as SPECS 001–006 integradas.
 
@@ -44,10 +44,155 @@ Comprovar utilidade prática do catálogo em um host MCP, em Linux, em um workfl
 
 ## Instrução de retomada no computador do responsável
 
-1. Retome **no computador do responsável**, com plano e escopo confirmados. Atualize as referências do Git sem descartar trabalho local, confira o `HEAD` e fixe o SHA do candidato a testar. Use checkout de trabalho isolado, sem alterar o checkout principal ou um projeto consumidor.
-2. De dentro do ambiente Linux local já autorizado (nativo ou WSL existente), registre `uname -s`, `python3.12 --version` e `git --version`. Se o ambiente Linux ou Python 3.12 não estiver disponível, reporte o bloqueio e peça orientação antes de instalar ou alterar o sistema. Não use outro host ou CI como substituto da prova local.
-3. Siga o [guia de distribuição](../distribution.md) para montar a wheel e criar ambientes limpos sem e com o extra MCP, usando dependências compatíveis com Linux, não a lista fixada para Windows. Com a wheel instalada, rode os entry points de fora do checkout e sem `PYTHONPATH`, com `--root` apontando para o catálogo fixado. Execute validação schema/Core, suíte base, suíte MCP explícita e chamada stdio real, além de `pip check`. Registre comandos, versões, SHA, origem do pacote, resultados e skips.
-4. Leve as evidências da máquina do responsável para a matriz e para a revisão independente. Depois de implementar o job Linux, registre também o resultado remoto no SHA correspondente, sem confundi-lo com a prova local. A instrução de retomada não autoriza acesso ou alterações em projeto consumidor, auditoria, tag ou release.
+### Referências e ponto de parada
+
+| Item | Referência |
+| --- | --- |
+| Repositório e branch de referência | `Mattdolne/agents_repo`, `main` / `origin/main`. Não foi criada branch de implementação da SPEC-007. |
+| Base técnica | `9a341d6335e6b547341d69251cc5c53ff8ee5c36`: última mudança funcional, entrega da SPEC-006. |
+| Último SHA de trabalho fixado **antes deste adendo** | `d0e768a6e5e312ee5e0550e42f51a806e0dd2624`, commit documental publicado na `main`. Pai: base técnica. Este adendo não adivinha o hash do commit que o contém; descubra-o no checkout. |
+| Mudanças feitas | No commit `d0e768a`, link no `README.md`, índice `docs/specs/README.md` e specs numeradas 001–007 em `docs/specs/`. Este adendo altera somente este documento e o índice. Nenhum código, teste, catálogo, adaptador, CI ou projeto consumidor foi alterado pela SPEC-007. |
+| Última atividade | Confirmada a `main` local/remota em `d0e768a` e árvore limpa antes do adendo. Em seguida, preparado o handoff para CachyOS, sem iniciar provas Linux, sessões ou jobs remotos. |
+
+O planejamento conferiu os SHAs de 001–006 no histórico e os links da documentação. A última prova funcional reaproveitável é a [SPEC-006](006-distribuicao-e-manutencao.md): build, instalação limpa e rollback no Windows, 63 testes aprovados sem extra e 68 com extra, com três skips de symlink por execução; seleção MCP 5/5. O [CI Windows publicado](https://github.com/Mattdolne/agents_repo/actions/runs/48405565026) passou para a base técnica. Use a [matriz da SPEC-005](../interop-evidence.md) para as provas de host. Não repita instalação Windows, rollback ou a sessão OpenCode sem MCP só para reconstituir histórico; repita quando houver mudança relevante, regressão, comparação multiplataforma ou exigência do SHA candidato.
+
+### Estado das frentes ao transferir
+
+Os estados abaixo são da SPEC-007; resultados das specs anteriores são evidências de partida, não aceite de uma frente nova.
+
+| Frente | Estado | Evidência, dependência ou hipótese aberta | Para concluir |
+| --- | --- | --- | --- |
+| Planejamento e passagem de contexto | **Concluída** | Base e lacunas registradas; links para entregas e matriz disponíveis no repositório. Não equivale a aceite da implementação. | Adendo revisável com referências, comandos e pontos de parada. |
+| OpenCode MCP | **Em andamento** | Triagem documental feita. Configuração detectada sem servidor listado no teste anterior; modo de descoberta, resolução do executável/cwd e negociação ainda são hipóteses distintas. | Chamada confirmada no OpenCode, ou causa localizada por comparação controlada mais alternativa validada e documentada. |
+| Papel aplicado por MCP | **Pendente** | Há chamadas reais no Codex e uma sessão OpenCode **sem** MCP. Falta sessão MCP com modelo e tarefa sintética autorizados. | Evidência da ferramenta usada na sessão, proveniência do papel e resultado observável conforme o papel e o `AGENTS.md` local. |
+| Instalação e execução local Linux | **Bloqueada** | Aguarda retomada no CachyOS do responsável e confirmação de Python 3.12, Git, wheels e venv. Não foi rodada neste host. | Wheel instalada fora do checkout, Core/CLI/schema e MCP stdio reais verificados no CachyOS, com versões, SHA e skips registrados. |
+| Job Linux no CI | **Pendente** | [Workflow atual](../../.github/workflows/quality.yml) só Windows; não há alteração candidata nem execução Linux. | Job Linux com cobertura efetiva e Windows preservado, sem duplicação de gatilhos. Registrar execuções remotas para o SHA autorizado; CI não substitui CachyOS. |
+| Workflow multiagente completo | **Pendente** | Há despacho/retorno Orca de um papel e `-DryRun`; não há prova de ciclo completo para a spec. | Despacho, implementação testada, revisão em sessão e checkout independentes sobre SHA fixado, retorno e consolidação verificáveis. |
+| Piloto em projeto consumidor real | **Bloqueada** | Nenhum projeto, revisão, dado permitido ou escopo de acesso/modificação foi autorizado. | Autorização explícita, uso real com revisão identificada, instruções preservadas e procedimento reproduzível/rollback; fixture não basta. |
+| Simplificação da instalação | **Pendente** | Existe wheel com catálogo externo por `--root`; não foi medido se há passo removível no CachyOS. | Comparação de passos, resultado e pré-requisitos. Manter o fluxo atual se a simplificação não preservar origem, versão e rollback. |
+| Proveniência intermitente | **Em andamento** | Triagem do caso `test_untracked_definition_and_changed_manifest`. O único `unavailable` em paralelo não atribui causa a timeout, EOL, objeto ou raiz. | Repetições isoladas serial/concorrente, contagens e estados registrados; causa confirmada ou não reprodução delimitada. Se corrigir, testar sem relaxar a semântica. |
+| Registry × capacidades | **Em andamento** | Inspeção inicial confirmou políticas declarativas separadas das observações técnicas, sem comprovar consistência de todos os papéis/workflows. | Correspondência por requisito com lacunas e decisão documentadas, mais teste se mudar comportamento. Nenhuma autorização inferida. |
+| Limites e corrida de leitura | **Em andamento** | Inspeção por leitura localizou os limites e a abertura separada das checagens. Exposição prática e mitigação proporcional ainda não demonstradas. | Inventário e testes defensivos delimitados, classificação por risco, decisão sobre contrato e regressões quando aplicáveis. Sem PoC ou alegação de atomicidade. |
+| Consolidação e revisão independente | **Pendente** | Não há SHA de implementação, parecer 007 ou matriz atualizada com provas novas. | Evidências vinculadas à base e ao SHA candidato, limitações explícitas e parecer de outro agente em sessão e checkout separados. |
+
+Decisões já tomadas: **CachyOS local primeiro**; stdio e interfaces existentes antes de adaptador novo; catálogo externo explicitamente fixado; preservação de Windows/schema v1/Markdown original; revisão independente sem parecer do implementador. As decisões de correção dependem da investigação. Não contorne a ausência de evidência mudando timeouts, aumentando limites ou reduzindo requisitos de revisão.
+
+### Próxima ação: conferir o checkout e rodar a linha de base no CachyOS
+
+Execute de uma shell POSIX (`sh`) a partir do repositório, no computador do responsável. Primeiro leia o estado real; **não** use `reset`, `clean`, restauração de arquivos ou troca forçada de branch. Se houver mudanças locais, preserve-as, identifique o que se sobrepõe e trabalhe em checkout separado. Se houver trabalho posterior, leia-o antes de escolher o SHA. Não use uma branch antiga só porque esta seção a menciona.
+
+```sh
+git status --short --branch --untracked-files=all
+git remote get-url origin
+git log -5 --oneline --decorate
+git log -1 --format='%H %s' -- docs/specs/007-consolidacao-tecnica-e-adocao-real.md
+git worktree list --porcelain
+git rev-parse HEAD
+git rev-parse --verify refs/remotes/origin/main
+uname -s
+git --version
+```
+
+Se a referência estiver desatualizada, `git fetch origin` atualiza referências sem mesclar ou trocar o checkout; confirme primeiro o remoto esperado. O bloco seguinte usa `d0e768a…` como padrão reproduzível para a linha de base; após revisão do estado real, defina `CANDIDATE_SHA` com o **SHA completo** do candidato a verificar. `PYTHON312` pode apontar para um executável Python 3.12 já autorizado (não instale nem use o Python de sistema com `pip` global).
+
+```sh
+set -eu
+repo=$(git rev-parse --show-toplevel)
+baseline=d0e768a6e5e312ee5e0550e42f51a806e0dd2624
+sha=${CANDIDATE_SHA:-$baseline}
+py=${PYTHON312:-python3.12}
+test "$(uname -s)" = Linux
+test -r /etc/os-release
+grep -E '^(ID|VERSION_ID|PRETTY_NAME)=' /etc/os-release
+"$py" -I -c 'import sys; assert sys.version_info[:2] == (3, 12), sys.version'
+"$py" --version
+git merge-base --is-ancestor "$baseline" "$sha"
+test "$(git rev-parse --verify "$sha^{commit}")" = "$sha"
+
+scratch=$(mktemp -d "${TMPDIR:-/tmp}/agents-spec007.XXXXXXXX")
+src="$scratch/checkout"
+git -C "$repo" -c core.autocrlf=false worktree add --detach "$src" "$sha"
+test "$(git -C "$src" rev-parse HEAD)" = "$sha"
+test -z "$(git -C "$src" status --porcelain=v1 --untracked-files=all)"
+mkdir "$scratch/source" "$scratch/dist" "$scratch/outside" "$scratch/deps"
+cp "$src/pyproject.toml" "$scratch/source/"
+cp -R "$src/agent_registry" "$scratch/source/"
+unset PYTHONPATH PYTHONHOME
+export PYTHONDONTWRITEBYTECODE=1 PIP_CONFIG_FILE=/dev/null
+printf 'SHA=%s\nAmbiente de evidência: %s\n' "$sha" "$scratch"
+```
+
+Continue na **mesma shell**. Use `WHEELHOUSE` com caminho absoluto para uma coleção local confiável de wheels para Linux/Python 3.12 (incluindo `setuptools==80.9.0`). Se ela não existir, somente após autorização para aquisição pública defina `ALLOW_PUBLIC_PYPI=1`. Os downloads ficam em área temporária; o build, instalação e testes seguintes usam apenas a wheelhouse. Não use o snapshot transitivo Windows.
+
+```sh
+deps=${WHEELHOUSE:-"$scratch/deps"}
+allow_public=${ALLOW_PUBLIC_PYPI:-0}
+if [ -z "${WHEELHOUSE:-}" ] && [ "$allow_public" != 1 ]; then
+    printf '%s\n' 'Informe WHEELHOUSE local ou obtenha autorização para aquisição pública.' >&2
+    exit 1
+fi
+case "$deps" in /*) ;; *) printf '%s\n' 'Use caminho absoluto para WHEELHOUSE.' >&2; exit 1 ;; esac
+test -d "$deps"
+"$py" -I -m venv "$scratch/build"
+build="$scratch/build/bin/python"
+if [ -z "${WHEELHOUSE:-}" ]; then
+    "$build" -I -m pip --isolated --disable-pip-version-check download \
+        --index-url https://pypi.org/simple --only-binary=:all: --dest "$deps" setuptools==80.9.0
+fi
+"$build" -I -m pip --isolated --disable-pip-version-check install \
+    --no-index --find-links "$deps" setuptools==80.9.0
+"$build" -I -m pip --disable-pip-version-check check
+"$build" -I -m pip --isolated --disable-pip-version-check wheel \
+    --no-index --no-deps --no-build-isolation --wheel-dir "$scratch/dist" "$scratch/source"
+set -- "$scratch/dist"/agent_registry_cli-*.whl
+test "$#" -eq 1 && test -f "$1" || { printf '%s\n' 'Wheel esperada não encontrada.' >&2; exit 1; }
+wheel=$1
+sha256sum "$wheel"
+if [ -z "${WHEELHOUSE:-}" ]; then
+    "$build" -I -m pip --isolated --disable-pip-version-check download \
+        --index-url https://pypi.org/simple --only-binary=:all: --dest "$deps" "${wheel}[mcp]"
+fi
+
+"$py" -I -m venv "$scratch/base"
+"$py" -I -m venv "$scratch/mcp"
+base_python="$scratch/base/bin/python"
+mcp_python="$scratch/mcp/bin/python"
+cd "$scratch/outside"
+"$base_python" -I -m pip --isolated --disable-pip-version-check install --no-index --no-deps "$wheel"
+"$base_python" -I -m pip --disable-pip-version-check check
+"$base_python" -I "$src/scripts/smoke_install.py" --root "$src"
+"$scratch/base/bin/agents" --root "$src" --json list roles
+"$scratch/base/bin/agents" --root "$src" --json version
+"$scratch/base/bin/agents" --root "$src" show roles reviewer > "$scratch/reviewer.md"
+cmp "$scratch/reviewer.md" "$src/agents/reviewer.md"
+
+"$mcp_python" -I -m pip --isolated --disable-pip-version-check install \
+    --no-index --only-binary=:all: --find-links "$deps" "${wheel}[mcp]"
+"$mcp_python" -I -m pip --disable-pip-version-check check
+"$mcp_python" -I -m pip --disable-pip-version-check freeze \
+    --exclude agent-registry-cli --exclude pip > "$scratch/mcp-linux-observed.txt"
+"$mcp_python" -I "$src/scripts/smoke_install.py" \
+    --root "$src" --mcp-lock "$scratch/mcp-linux-observed.txt"
+"$mcp_python" -I "$src/scripts/check_catalog_schema.py"
+"$scratch/base/bin/agents" --root "$src" --json validate
+
+# Suítes na fonte, separadas dos smokes do pacote instalado acima.
+cd "$src"
+"$base_python" -B -m unittest discover -s tests -v
+"$mcp_python" -B -m unittest discover -s tests -p test_mcp_server.py -v
+test -z "$(git status --porcelain=v1 --untracked-files=all)"
+```
+
+O smoke MCP inicializa `agents-mcp` via stdio e chama `get_version`; o script confirma que o pacote veio de `site-packages`. A lista Linux observada registra a resolução da fixture, **não** é lock publicado nem reproduzibilidade bit a bit; guarde as wheels e seus hashes para reusar exatamente a mesma resolução. Preserve a saída e o código de saída de cada etapa, inclusive quando o bloco parar num erro. Registre skips como skips (por exemplo, a prova opcional do adaptador se não houver `pwsh`); não é preciso instalar PowerShell para rodar o fluxo Linux. Não execute a segunda suíte sem o SDK nem interprete um skip MCP como sucesso. Os blocos são procedimentos de retomada, não evidência de que já rodaram no CachyOS.
+
+### Continuação, evidências e autorizações
+
+1. Confirme o plano com o responsável e execute a linha de base acima. Compare com o CI Windows já aprovado; investigue diferenças antes de alterar contratos ou acrescentar pins Linux.
+2. Use o [exemplo OpenCode V2](../../templates/interop/opencode.json.example) como referência **não validada**, apenas em estado/projeto descartável. Rode o servidor da wheel como controle e compare configuração, `initialize`, `tools/list` e `tools/call` com o mesmo catálogo. Após confirmar acesso a uma sessão real, registre uma prova de papel via MCP; se usar outro host, registre a alternativa e o resultado OpenCode separadamente.
+3. Investigue proveniência, capacidades e limites a partir de [`_provenance.py`](../../agent_registry/_provenance.py), [`validator.py`](../../agent_registry/validator.py), [`registry.json`](../../registry.json) e [`compatibility.py`](../../integrations/compatibility.py). Para o caso de proveniência, do checkout descartável, execute `"$base_python" -B -m unittest discover -s tests -p test_core_and_resolver.py -k test_untracked_definition_and_changed_manifest -v`; repita em fixtures independentes para separar execução serial da concorrente e registre contagens, duração e erros sanitizados. Faça o job Linux e as correções mínimas justificadas só após estabelecer a linha de base.
+4. Demonstre o [workflow de entrega](../../workflows/spec-driven-delivery.md) em fixture sem dados reais. Solicite o escopo do piloto em paralelo, mas não acesse o projeto real sem permissão. Atualize a matriz e esta spec com SHA, plataforma/versões, comandos, resultado ou bloqueio por frente; entregue o candidato em revisão independente, sem misturar provas de SHAs distintos sem explicitar o motivo.
+
+**Solicitar quando aplicável:** confirmação do escopo e início da implementação; autorização para instalar ferramentas ou adquirir wheels se faltarem localmente; uso de harness/modelo ou credenciais existentes se o acesso da sessão real não estiver autorizado; permissão específica para leitura, configuração ou mudanças no consumidor; confirmação para fixar o commit candidato conforme a política do projeto. Push de branch de ensaio ou integração requer autorização aplicável ao SHA; não dispare CI remoto por conta própria. Não há autorização nesta spec para auditoria, deploy, tag ou release. Não copie credenciais, prompts privados, caminhos pessoais ou dados do consumidor para o Git.
 
 ## Riscos e limitações
 

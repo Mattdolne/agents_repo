@@ -12,7 +12,7 @@ Cada documento separa o pedido aprovado na época da **entrega verificada**. Os 
 | [SPEC-004](004-agents-mcp-server.md) | Nove ferramentas MCP locais via stdio | 002 | Integrada · `4f37c38` |
 | [SPEC-005](005-interoperabilidade-entre-harnesses.md) | Contrato de capacidades, integração e evidências em hosts reais | 001–004 | Integrada · `f3c5f72` |
 | [SPEC-006](006-distribuicao-e-manutencao.md) | Instalação, rollback, CI Windows e procedimento de release | 001–005 | Integrada · `9a341d6` |
-| [SPEC-007](007-consolidacao-tecnica-e-adocao-real.md) | Portabilidade, interoperabilidade e adoção real | 001–006 | Planejamento e diagnóstico inicial |
+| [SPEC-007](007-consolidacao-tecnica-e-adocao-real.md) | Portabilidade, interoperabilidade e adoção real | 001–006 | Planejamento registrado; implementação não iniciada; [retomada no CachyOS pendente](007-consolidacao-tecnica-e-adocao-real.md#instrução-de-retomada-no-computador-do-responsável) |
 
 Dependências indicam entregas necessárias, não despachos automáticos. O aceite de uma entrega não inicia a próxima spec.
 
