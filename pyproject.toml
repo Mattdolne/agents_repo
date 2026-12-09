@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=70.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-registry-cli"
+dynamic = ["version"]
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+agents = "agent_registry.cli:main"
+
+[tool.setuptools]
+packages = ["agent_registry"]
+
+[tool.setuptools.dynamic]
+version = {attr = "agent_registry._version.__version__"}
