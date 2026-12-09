@@ -35,36 +35,19 @@ Em PowerShell, o equivalente é definir
 Use redirecionamento que preserve bytes (por exemplo, POSIX, `cmd.exe` ou
 PowerShell 7.4+); versões antigas do PowerShell podem recodificar a saída.
 
-## Comando `agents` opcional
+## Comando instalado `agents`
 
-Use um ambiente virtual isolado, **fora do catálogo**, já equipado com `pip`
-e `setuptools>=70.1`. Esses são utensílios locais de instalação/build, não
-dependências de execução. A configuração instala só o módulo e o ponto de
-entrada, não inclui um catálogo e não define um processo de distribuição.
-Sem a toolchain local, use a forma sem instalação.
-
-Com o checkout como diretório atual e a toolchain já instalada no ambiente:
-
-```sh
-/caminho/venv/bin/python -m pip --disable-pip-version-check install \
-  --no-index --no-deps --no-build-isolation .
-/caminho/venv/bin/agents --root "/caminho/checkout confiável" list
-```
-
-No Windows, use o PowerShell, por exemplo:
+Siga o [guia de instalação](distribution.md) para construir a wheel a partir
+de um SHA fixado e instalá-la em um venv **fora do catálogo**. Depois, de
+qualquer pasta, use o caminho explícito do launcher para evitar conflito
+com outro `agents` no `PATH`. Exemplo Windows:
 
 ```powershell
-& 'C:\caminho\venv\Scripts\python.exe' -m pip --disable-pip-version-check install --no-index --no-deps --no-build-isolation .
 & 'C:\caminho\venv\Scripts\agents.exe' --root 'C:\caminho\checkout confiável' list
 ```
 
-A instalação não baixa dependências. O build pode gravar artefatos no
-diretório usado como fonte; para evitar isso no checkout, copie
-`pyproject.toml` e `agent_registry/` para um diretório temporário e substitua
-o `.` no comando de instalação pelo caminho dessa cópia. Não é preciso
-ativar o ambiente, editar perfis de shell ou instalar globalmente. Use o
-caminho explícito do executável no ambiente ou `python -B -m agent_registry`
-para não conflitar com outro `agents` no `PATH`.
+No POSIX, use `/caminho/venv/bin/agents`. A wheel não inclui o catálogo e
+não altera como a raiz é escolhida.
 
 ## Sintaxe e saídas
 

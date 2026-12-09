@@ -1,0 +1,69 @@
+name: Qualidade
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      PIP_CONFIG_FILE: NUL
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548 # v6.1.0
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Preparar wheels e construir o pacote
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $temp = "$env:RUNNER_TEMP\agent-registry"
+          python -I -m venv "$temp\build"
+          $build = "$temp\build\Scripts\python.exe"
+          & $build -I -m pip --isolated --disable-pip-version-check download --index-url https://pypi.org/simple --only-binary=:all: --dest "$temp\deps" setuptools==80.9.0 -r docs/mcp-requirements-win-py312.txt
+          & $build -I -m pip --isolated --disable-pip-version-check install --no-index --find-links "$temp\deps" setuptools==80.9.0
+          & $build -I -m pip --isolated --disable-pip-version-check check
+          & $build -I -m pip --isolated --disable-pip-version-check wheel --no-index --no-deps --no-build-isolation --wheel-dir "$temp\dist" .
+      - name: Instalação limpa, suítes base e MCP, e catálogo
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          Remove-Item Env:\PYTHONPATH, Env:\PYTHONHOME -ErrorAction SilentlyContinue
+          $temp = "$env:RUNNER_TEMP\agent-registry"
+          $root = (Get-Location).Path
+          $wheel = (Get-Item "$temp\dist\agent_registry_cli-*.whl").FullName
+          $lock = "$root\docs\mcp-requirements-win-py312.txt"
+          python -I -m venv "$temp\runtime"
+          $venv = "$temp\runtime\Scripts\python.exe"
+          Push-Location $temp
+          try {
+            & $venv -I -m pip --isolated --disable-pip-version-check install --no-index --no-deps $wheel
+            & $venv -I -m pip --isolated --disable-pip-version-check check
+            & $venv -I "$root\scripts\smoke_install.py" --root $root
+          } finally { Pop-Location }
+          & $venv -B -m unittest discover -s tests
+          Push-Location $temp
+          try {
+            & $venv -I -m pip --isolated --disable-pip-version-check install --no-index --find-links "$temp\deps" --only-binary=:all: --constraint $lock "$wheel[mcp]"
+            & $venv -I -m pip --isolated --disable-pip-version-check check
+            & $venv -I "$root\scripts\smoke_install.py" --root $root --mcp-lock $lock
+          } finally { Pop-Location }
+          & $venv -I scripts/check_catalog_schema.py
+          & $venv -B -m agent_registry --root $root --json validate
+          & $venv -B -m unittest discover -s tests -p test_mcp_server.py
+          git diff --check

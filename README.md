@@ -18,3 +18,20 @@ Papéis reutilizáveis para planejar, implementar, revisar e auditar projetos. E
 Para consultar ou validar o catálogo local, use a [CLI do Agent Registry](docs/cli.md)
 ou o [servidor MCP stdio opcional](docs/mcp-server.md). Consulte o
 [guia de interoperabilidade](docs/interoperability.md) para escolher e verificar a integração.
+
+## Instale o Agent Registry
+
+Escolha um SHA completo revisado de `Mattdolne/agents_repo`. Siga o
+[guia de instalação](docs/distribution.md) para conferir o checkout, gerar
+a wheel local e instalá-la em um venv. Depois, de qualquer pasta, use os
+executáveis desse venv e indique seu checkout de catálogo:
+
+```powershell
+& "$venv\Scripts\agents.exe" --root $catalog --json validate
+& "$venv\Scripts\agents.exe" --root $catalog --json version
+# Com a versão proposta 0.2.0 e o extra mcp, lance pelo cliente stdio:
+& "$venv\Scripts\agents-mcp.exe" --root $catalog
+```
+
+Veja o [changelog](CHANGELOG.md) para mudanças e o guia para pinning,
+configuração, diagnóstico, atualização, rollback e release manual.

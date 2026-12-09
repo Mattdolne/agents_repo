@@ -8,54 +8,35 @@ de configuração no consumidor.
 
 ## Instalação e lançamento
 
-Use um checkout confiável e um ambiente virtual separado do consumidor e do
-catálogo. O extra `mcp` do projeto (`.[mcp]`, ao instalar uma cópia local do
-pacote) fixa as dependências diretas: o SDK oficial Python MCP `2.3.0`, seus
-tipos `mcp-types 2.3.0`, `jsonschema 4.26.0` e `anyio 4.16.0`. Não instale extras do SDK;
-Inspector, utilitário `mcp` e servidor HTTP não são necessários.
-
-Para reproduzir as dependências transitivas verificadas em **Windows x64 /
-CPython 3.12**, use [mcp-requirements-win-py312.txt](mcp-requirements-win-py312.txt).
-O bloco abaixo, em PowerShell a partir do checkout, usa apenas wheels. Se já
-dispuser das wheels locais, pule `pip download`. Para aquisição, use somente
-o PyPI oficial, em um ambiente sem configuração de índices privados.
-
-```powershell
-$workspace = Join-Path $env:TEMP 'agents-mcp'
-py -3.12 -m venv "$workspace\venv"
-$python = "$workspace\venv\Scripts\python.exe"
-$env:PIP_CONFIG_FILE = 'nul'
-& $python -m pip --isolated --disable-pip-version-check download --only-binary=:all: --index-url https://pypi.org/simple --dest "$workspace\wheels" -r docs/mcp-requirements-win-py312.txt
-& $python -m pip --isolated --disable-pip-version-check install --no-index --find-links "$workspace\wheels" -r docs/mcp-requirements-win-py312.txt
-& $python -m pip --disable-pip-version-check check
-& $python -B -m agent_registry.mcp_server --root 'C:\caminho\catalogo'
-```
-
-Em outro sistema, use o Python do venv local e instale o extra do projeto ou
-as mesmas dependências diretas com wheels adequadas. O arquivo de versões
-transitivas é específico do ambiente testado, não uma promessa de
-compatibilidade com outras plataformas.
+Siga o [guia de distribuição](distribution.md) para construir a wheel
+fixada e instalar o extra `mcp` em um ambiente virtual separado do consumidor
+e do catálogo. O extra fixa o SDK Python MCP `2.3.0`, `mcp-types 2.3.0`,
+`jsonschema 4.26.0` e `anyio 4.16.0`. Inspector, utilitário `mcp` e servidor
+HTTP não são necessários. A partir da versão proposta `0.2.0`, execute
+`agents-mcp` do venv (no Windows, `Scripts\agents-mcp.exe`; no POSIX,
+`bin/agents-mcp`). Sem o extra, o launcher informa em `stderr` como
+instalá-lo; isso não afeta o Core ou a CLI.
 
 O processo espera mensagens MCP em `stdin`; `stdout` é exclusivo do
 protocolo e os diagnósticos de lançamento vão para `stderr`. A raiz é
 obrigatória, informada pelo operador no lançamento, e não é selecionável
 nas chamadas. Um caminho relativo parte do diretório de trabalho do
 processo. Prefira o caminho absoluto de um catálogo **local e confiável**.
-O exemplo usa `-B` para não gerar bytecode no checkout.
 
 Configuração stdio genérica (não específica de um host, exemplo Windows):
 
 ```json
 {
-  "command": "C:\\venv\\Scripts\\python.exe",
-  "args": ["-B", "-m", "agent_registry.mcp_server", "--root", "C:\\caminho\\catalogo"],
-  "env": { "PYTHONPATH": "C:\\caminho\\checkout-confiavel" }
+  "command": "C:\\venv\\Scripts\\agents-mcp.exe",
+  "args": ["--root", "C:\\caminho\\catalogo"]
 }
 ```
 
-Adapte esses campos ao formato do seu cliente. Se o pacote já estiver
-instalado no venv, não é necessário configurar `PYTHONPATH`. O catálogo e
-o checkout com o código podem ser diretórios distintos.
+Adapte esses campos ao formato do seu cliente. Não é necessário configurar
+`PYTHONPATH`. O catálogo e o checkout com o código podem ser diretórios
+distintos. O comando `python -m agent_registry.mcp_server` continua
+disponível e é o lançamento para a wheel `0.1.0`, que não instala
+`agents-mcp`.
 
 ## Ferramentas
 
