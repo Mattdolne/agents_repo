@@ -8,6 +8,9 @@ dynamic = ["version"]
 requires-python = ">=3.12"
 dependencies = []
 
+[project.optional-dependencies]
+mcp = ["mcp==2.3.0", "mcp-types==2.3.0", "jsonschema==4.26.0"]
+
 [project.scripts]
 agents = "agent_registry.cli:main"
 
