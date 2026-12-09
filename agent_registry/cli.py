@@ -4,7 +4,7 @@ import argparse
 import json
 import sys
 
-from . import ResolverError, discover, list_components, resolve
+from . import ResolverError, discover, list_components, resolve, validate_catalog
 from ._version import __version__
 
 
@@ -47,9 +47,9 @@ def _result(args):
         return resolve(args.root, args.category, args.id, include_markdown=True)
     if args.command == "resolve":
         return resolve(args.root, "roles", args.id)
-    catalog = discover(args.root)
     if args.command == "validate":
-        return {"valid": True, "schema_version": catalog["schema_version"]}
+        return validate_catalog(args.root)
+    catalog = discover(args.root)
     if args.command == "version":
         return {
             "version": __version__,

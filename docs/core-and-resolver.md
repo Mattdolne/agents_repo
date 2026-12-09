@@ -3,9 +3,9 @@
 API Python 3.12+, somente biblioteca padrão. Passe uma raiz local explícita
 em cada chamada (`str` ou `PathLike` de texto; um caminho relativo refere-se
 ao diretório corrente). A API lê o [registro v1](agent-registry.md) a cada
-operação. Não há CLI, acesso remoto, seleção de modelos, execução de
-instruções ou validação semântica do Markdown. Requisitos e restrições são
-dados declarativos, não autorização.
+operação e também está disponível pela [CLI local](cli.md). Não há acesso
+remoto, seleção de modelos, execução de instruções ou validação semântica
+do Markdown. Requisitos e restrições são dados declarativos, não autorização.
 
 ```python
 import json
@@ -25,9 +25,9 @@ print(skill["markdown"], end="")
 
 ## Operações e resultados
 
-Todas retornam dicionários serializáveis em JSON, com `schema_version: "1"`
-e `provenance`. As referências `definition` são caminhos relativos v1, com
-`/`; a API não inclui a raiz absoluta nos metadados.
+As consultas abaixo retornam dicionários serializáveis em JSON, com
+`schema_version: "1"` e `provenance`. As referências `definition` são
+caminhos relativos v1, com `/`; a API não inclui a raiz absoluta nos metadados.
 
 | Operação | Campos adicionais |
 | --- | --- |
@@ -35,6 +35,11 @@ e `provenance`. As referências `definition` são caminhos relativos v1, com
 | `list_components(root, category)` | `category` e `components`: lista da categoria solicitada. |
 | `locate(root, category, component_id)` | `component`: metadados da entrada, sem expandir relações. |
 | `resolve(root, category, component_id, *, include_markdown=False)` | `component`, `dependencies` e, apenas para `roles`, `skills` com metadados das Skills associadas diretamente. Acrescenta `markdown` apenas com `include_markdown=True`. |
+
+Separadamente, `validate_catalog(root)` verifica o manifesto v1 e suas
+referências com a mesma checagem de raiz e os mesmos erros sanitizados das
+consultas. Retorna `{"valid": true, "schema_version": "1"}` em JSON (dicionário
+com `True` em Python), sem descobrir metadados, ler Markdown ou consultar Git.
 
 Listagens são ordenadas por ID crescente dentro da categoria. Cada item tem
 `category`, `id`, `definition`, `depends_on`, `requirements` e `restrictions`;
@@ -76,13 +81,13 @@ operação não retorna resultado parcial se falhar.
 | `content_unavailable` | Manifesto ou caminho de definição inexistente, inseguro ou ilegível, ou Markdown solicitado que não é UTF-8. |
 | `size_limit` | Manifesto ou definição solicitada acima do limite. |
 
-Os limites inclusivos são **1 MiB** para `registry.json` e **2 MiB** para
-uma definição solicitada (**3 MiB** de insumos do checkout por operação no
-máximo, mais um byte de detecção por leitura). São aplicados ao ler bytes,
-antes da decodificação. Uma consulta sem texto não avalia tamanho nem UTF-8
-dos arquivos Markdown. `agent_registry.validator.validate(root)` continua
-sendo o validador da SPEC-001, com seu retorno `None` e `RegistryError` de
-diagnóstico; os limites e códigos acima pertencem à API do resolvedor.
+As consultas impõem limites inclusivos de **1 MiB** para `registry.json` e
+**2 MiB** para uma definição solicitada (**3 MiB** de insumos do checkout por
+operação no máximo, mais um byte de detecção por leitura). São aplicados ao
+ler bytes, antes da decodificação. Uma consulta sem texto não avalia tamanho
+nem UTF-8 dos arquivos Markdown. `validate_catalog(root)` não aplica esses
+limites, assim como o validador da SPEC-001, `agent_registry.validator.validate(root)`,
+que mantém seu retorno `None` e `RegistryError` de diagnóstico.
 
 Use uma raiz confiável e um filesystem estável. A raiz é canonicalizada; o
 resolvedor rejeita links ou pontos de nova análise na raiz fornecida e nos

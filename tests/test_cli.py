@@ -1,3 +1,4 @@
+import io
 import json
 import os
 import subprocess
@@ -5,9 +6,11 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from agent_registry import discover, list_components, resolve
+from agent_registry import cli, discover, list_components, resolve, resolver
 from agent_registry._version import __version__
+from agent_registry.validator import validate
 
 
 REPO = Path(__file__).resolve().parents[1]
@@ -128,6 +131,59 @@ class CliTests(unittest.TestCase):
         self.save()
         self.failure("--json", "validate", code="invalid_catalog")
 
+    def test_validate_only_opens_manifest_without_discovery_or_subprocess(self):
+        (self.root / ".git").mkdir()
+        original_open = Path.open
+
+        def only_manifest(path, *args, **kwargs):
+            self.assertEqual(path, self.manifest)
+            return original_open(path, *args, **kwargs)
+
+        with (
+            io.TextIOWrapper(io.BytesIO()) as stdout,
+            io.TextIOWrapper(io.BytesIO()) as stderr,
+            patch.object(sys, "stdout", stdout),
+            patch.object(sys, "stderr", stderr),
+            patch.object(Path, "open", only_manifest),
+            patch.object(cli, "discover", side_effect=AssertionError("descoberta")),
+            patch.object(resolver, "provenance", side_effect=AssertionError("proveniência")),
+            patch.object(subprocess, "Popen", side_effect=AssertionError("subprocesso")),
+        ):
+            self.assertEqual(cli.main(["--root", str(self.root), "--json", "validate"]), 0)
+            self.assertEqual(json.loads(stdout.buffer.getvalue()), {"valid": True, "schema_version": "1"})
+            stderr.flush()
+            self.assertEqual(stderr.buffer.getvalue(), b"")
+
+    def test_validate_accepts_large_v1_manifest_but_discover_keeps_limit(self):
+        raw = self.manifest.read_bytes()
+        self.manifest.write_bytes(raw.ljust(resolver.MANIFEST_MAX_BYTES + 1))
+        self.assertIsNone(validate(self.root))
+        self.assertEqual(json.loads(self.success("--json", "validate")),
+                         {"valid": True, "schema_version": "1"})
+        self.failure("--json", "list", code="size_limit")
+
+    def test_validate_rejects_redirected_root(self):
+        link = self.base / "private-token"
+        if os.name == "nt":
+            result = subprocess.run(
+                ["cmd.exe", "/d", "/c", "mklink", "/J", str(link), str(self.root)],
+                capture_output=True, timeout=20,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.addCleanup(link.rmdir)
+        else:
+            link.symlink_to(self.root, target_is_directory=True)
+        self.failure("--root", str(link), "--json", "validate", code="invalid_input")
+
+    def test_validate_sanitizes_root_and_path_errors(self):
+        for root in (self.base / "private-token", self.manifest):
+            with self.subTest(root=root):
+                self.failure("--root", str(root), "validate", code="invalid_input")
+        (self.root / "agents/target.md").unlink()
+        self.failure("--json", "validate", code="content_unavailable")
+        self.manifest.unlink()
+        self.failure("validate", code="content_unavailable")
+
     def test_version_with_no_git_executable(self):
         (self.root / ".git").mkdir()
         value = json.loads(self.success("--json", "version", env={"PATH": ""}))
@@ -168,6 +224,7 @@ class CliTests(unittest.TestCase):
         self.failure("--root", "", "validate", code="invalid_input")
         self.manifest.write_bytes(b'{"private-token": invalid')
         self.failure("--json", "list", code="invalid_catalog")
+        self.failure("--json", "validate", code="invalid_catalog")
         self.data["schema_version"] = "private-token"
         self.save()
         self.failure("validate", code="incompatible_version")

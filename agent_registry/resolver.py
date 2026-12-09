@@ -73,10 +73,9 @@ def _query(category, component_id):
         raise ResolverError("invalid_input")
 
 
-def _catalog(root):
-    root = _local_root(root)
+def _load_manifest(root, manifest_limit):
     try:
-        catalog, graphs, manifest = _load(root, MANIFEST_MAX_BYTES)
+        return _load(root, manifest_limit)
     except _ReadLimitError:
         reason = "size_limit"
     except _PathError:
@@ -85,9 +84,13 @@ def _catalog(root):
         reason = "incompatible_version"
     except (RegistryError, RecursionError):
         reason = "invalid_catalog"
-    else:
-        return root, catalog, graphs, {"registry.json": manifest}
     raise ResolverError(reason)
+
+
+def _catalog(root):
+    root = _local_root(root)
+    catalog, graphs, manifest = _load_manifest(root, MANIFEST_MAX_BYTES)
+    return root, catalog, graphs, {"registry.json": manifest}
 
 
 def _definition(root, relative):
@@ -123,6 +126,12 @@ def _entry(catalog, category, component_id):
 
 def _result(root, inputs, **fields):
     return {"schema_version": _VERSION, **fields, "provenance": provenance(root, inputs)}
+
+
+def validate_catalog(root):
+    """Valida o manifesto v1 sem limite do resolvedor, descoberta ou proveniência."""
+    _load_manifest(_local_root(root), None)
+    return {"valid": True, "schema_version": _VERSION}
 
 
 def discover(root):

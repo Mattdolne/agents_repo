@@ -90,9 +90,10 @@ parte do diretório atual. Não há busca em diretórios pais.
   incluindo requisitos e restrições quando houver. Não lê nem concatena
   Markdown, mesmo das Skills associadas.
 - `validate`: verifica o manifesto, seus caminhos, referências e grafo pelo
-  Core, segundo o [contrato v1](agent-registry.md). Não valida documentos JSON
-  Schema independentes nem interpreta Markdown. Em JSON, retorna `valid:
-  true` e `schema_version` em caso de sucesso.
+  Core, segundo o [contrato v1](agent-registry.md). Não faz descoberta, não
+  consulta Git, não lê Markdown e não aplica o limite de tamanho do manifesto
+  das consultas. Não valida documentos JSON Schema independentes. Em JSON,
+  retorna `"valid": true` e `schema_version` em caso de sucesso.
 - `version`: informa a versão do software (`version` em JSON), a
   `schema_version` do catálogo e a `provenance` do Core, aqui referente ao
   manifesto lido. `matches_commit` confirma correspondência dos bytes
