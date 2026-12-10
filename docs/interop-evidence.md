@@ -171,3 +171,16 @@ ferramentas necessárias. Peça a tarefa sintética `implementer` de calcular
 `5` na resposta, o evento de chamada e o hash inalterado de `AGENTS.md`.
 O nível 3 observado até aqui é o do `reviewer` por leitura direta no
 OpenCode 2; permanece pendente uma demonstração completa de nível 4.
+
+## CachyOS — prova programática (SPEC-007)
+
+Linux x86_64, 2026-12-09, CPython 3.12.16, Git 2.56.1, wheel `0.2.0` instalada
+fora da fonte, catálogo em `f589ecbf3926dd7237663173c16f63ce34cf2c3b`
+selecionado por `--root`. Configuração dos hosts descartável, sem credenciais
+do perfil pessoal.
+
+| Cliente | Nível / estado | Resultado |
+| --- | --- | --- |
+| Python SDK 2.3.0 | 2 / validado | `ClientSession.initialize` negociou `2025-11-25`; `list_tools` retornou nove ferramentas; `get_agent` com `id: reviewer` retornou os bytes do Markdown original e `matches_commit` no SHA fixado. |
+| Codex CLI 0.174.0 | 2 / validado | App Server stdio: `mcpServerStatus/list` descobriu nove ferramentas; `mcpServer/tool/call` chamou `get_agent` e `get_version` em thread efêmera, sem turno. Markdown original confirmado byte a byte; `get_version` informou protocolo `2026-07-28` e `matches_commit`. |
+| OpenCode 2.4.5 | — / configuração observada, chamada pendente | `debug config --standalone` detectou a configuração V2; `mcp list --standalone` sem servidores com `legacy` na configuração de projeto, dentro e fora de uma fixture Git, e com configuração global descartável. `GET /api/mcp` retornou `data: []`. O próprio `mcp add registry -- <launcher> --root <catálogo>` escreveu a configuração em outra fixture, mas a lista também ficou vazia. Controle SDK e alternativa Codex usaram o mesmo launcher e catálogo; a causa segue aberta. |

@@ -97,12 +97,32 @@ Set-Location $homeDir  # pasta sem pacote na fonte ou manifesto
 & $python -I -m pip --isolated --disable-pip-version-check check
 ```
 
-No POSIX, use `python3.12 -I -m venv`, caminhos do venv em `bin/` em vez
-de `Scripts\`, e launchers sem `.exe`. Não use o pin transitivo Windows:
-adquira as dependências com `pip download --only-binary=:all: "$wheel[mcp]"`
-pelo índice público em área isolada, depois instale com
-`--no-index --find-links` da wheelhouse. A plataforma exercitada nesta
-entrega é Windows x64; não houve execução local em Linux ou macOS.
+### Linux (shell POSIX)
+
+Use o [procedimento validado no CachyOS](specs/007-consolidacao-tecnica-e-adocao-real.md#próxima-ação-conferir-o-checkout-e-rodar-a-linha-de-base-no-cachyos)
+para fixar o checkout, preparar as wheels e rodar os smokes. Use `bin/`
+para os executáveis dos venvs e uma wheelhouse da plataforma. A instalação
+base usa apenas a wheel do Registry; o extra MCP usa as wheels adicionais já
+obtidas para o Linux. A partir de fora do checkout, com `wheel`, `venv`,
+`catalog` e, se aplicável, `deps` definidos como caminhos absolutos:
+
+```sh
+unset PYTHONPATH PYTHONHOME
+export PIP_CONFIG_FILE=/dev/null
+python3.12 -I -m venv "$venv"
+# Base: escolha esta linha ou a instalação com MCP abaixo.
+"$venv/bin/python" -I -m pip --isolated --disable-pip-version-check install --no-index --no-deps "$wheel"
+# Com MCP: em vez da linha anterior, use a wheelhouse Linux.
+# "$venv/bin/python" -I -m pip --isolated --disable-pip-version-check install --no-index --only-binary=:all: --find-links "$deps" "${wheel}[mcp]"
+"$venv/bin/python" -I -m pip --isolated --disable-pip-version-check check
+"$venv/bin/agents" --root "$catalog" --json version
+"$venv/bin/agents" --root "$catalog" --json validate
+```
+
+Mantenha a wheel com seu SHA-256 e o checkout do catálogo pelo SHA aprovado.
+Para rollback, volte ao par anterior de launcher e catálogo, conforme a
+seção 4. O checkout pré-fixado ou a wheel já revisada evitam repetir aquisição
+ou build; não use instalação editável para substituir a prova fora da fonte.
 
 ## 3. Configure e diagnostique
 
@@ -175,9 +195,11 @@ anterior junto com o comando.
   houver um lock com hashes completos, `pip --require-hashes` pode impor a
   conferência). Pin de versão e `pip check` não substituem essa conferência
   nem análise de vulnerabilidades.
-- O [workflow de qualidade](../.github/workflows/quality.yml) usa um job
-  Windows x64/Python 3.12 porque cobre junções, launchers, stdio e o snapshot
-  verificado, sem matriz. Usa
+- O [workflow de qualidade](../.github/workflows/quality.yml) tem jobs
+  Windows e Linux x64, ambos em Python 3.12. O Windows cobre junções,
+  launchers, stdio e o snapshot próprio; o Linux usa wheels destinadas à sua
+  plataforma, registra a resolução observada e cobre links e permissões
+  POSIX. Usa
   [`actions/checkout v6.0.1`](https://github.com/actions/checkout/releases/tag/v6.0.1) e
   [`actions/setup-python v6.1.0`](https://github.com/actions/setup-python/releases/tag/v6.1.0)
   fixados pelos respectivos commits oficiais. Antes de mudar um pin,
