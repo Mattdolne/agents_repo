@@ -215,3 +215,46 @@ com perfil descartável, `debug config`, `mcp list` e `GET /api/mcp` em
 modo a divergência já existia antes do lançamento do subprocesso. Para
 adoção, use a sessão autorizada e confirme o transporte. A prova não mede
 isolamento do host nem adoção em projeto real.
+
+## Piloto de revisão em consumidor real (SPEC-007)
+
+O responsável autorizou revisão em leitura de uma entrega existente de um
+consumidor privado. A `main` do consumidor foi fixada antes da sessão; a base
+e a entrega histórica também foram fixadas por SHA e conferidas no Git. A
+sessão independente usou checkout desanexado e esparso, separado da
+coordenação. O `AGENTS.md` do consumidor foi aplicado e conservou o SHA-256
+original. A árvore estava limpa antes e depois. A configuração MCP ficou
+fora do checkout consumidor.
+
+No CachyOS, a wheel `0.2.0` (schema `"1"`, SDK MCP `2.3.0`) expôs o catálogo
+`38b329ed6bc7e83b5e3a8005f13d20f934d735f4`. O relay observou OpenCode `2.4.5`
+negociar `2025-11-25` por stdio, listar nove ferramentas e, na mesma sessão
+de modelo, realizar as chamadas abaixo. As duas responderam sem erro, com
+`matches_commit` no catálogo fixado. Os hashes do campo `markdown` bateram
+com os arquivos originais.
+
+| Chamada efetiva | ID RPC | Markdown UTF-8 | Conteúdo estruturado em JSON compacto |
+| --- | --- | ---: | ---: |
+| `get_agent` com `id: reviewer` | `2` | 973 bytes | 1.289 bytes |
+| `get_workflow` com `id: spec-driven-delivery` | `3` | 2.018 bytes | 2.347 bytes |
+
+A sessão aplicou a etapa de revisão a uma entrega existente: leu primeiro
+as instruções locais, comparou base e entrega sem insumo do implementador,
+executou verificações determinísticas proporcionais e retornou **reprovado**
+para a entrega histórica, com um achado alto confirmado em simulação e
+uma ressalva baixa, cada um com evidência e recomendação. A reprovação
+é da entrega histórica; o piloto de recuperação e aplicação foi concluído.
+Foram feitos `git diff --check`, verificações sintáticas em ES5 e simulação
+local com dados sintéticos. Suíte completa e hardware real não foram
+validados. Não foram consultados dados de produção nem feitas alterações no
+consumidor.
+
+Em relação à leitura convencional, o ganho observado foi recuperar só
+os dois itens por ID dentro do host e receber proveniência estruturada
+do Markdown usado pelo revisor. O conteúdo original é idêntico; o JSON
+é maior por incluir metadados, e não houve medição de tokens ou tempo.
+Sem MCP, recupere as mesmas definições por `git show <SHA>:<caminho>` e
+use o mesmo briefing, mantendo o `AGENTS.md` do consumidor. Para voltar a
+essa rota, encerre a sessão e retire a configuração MCP descartável de fora
+do checkout. As referências privadas e o parecer com linhas ficam no registro
+local restrito do checkout de origem (`.git/spec-007-piloto-restrito.md`).
