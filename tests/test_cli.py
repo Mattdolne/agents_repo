@@ -210,12 +210,13 @@ class CliTests(unittest.TestCase):
 
     def test_invalid_syntax(self):
         for args in (
-            (), ("unexpected",), ("--root",), ("--roo", str(self.root), "list"),
-            ("list", "agents"), ("list", "--json"), ("show", "roles"),
+            (), ("private-token",), ("--root",), ("--roo", str(self.root), "list"),
+            ("list", "agents"), ("list", "private-token"), ("list", "--json"),
+            ("show", "private-token", "target"), ("show", "roles"),
             ("resolve",), ("validate", "extra"), ("version", "--root", "."),
         ):
             with self.subTest(args=args):
-                self.failure(*args, status=2)
+                self.assertIn("--help", self.failure(*args, status=2))
 
     def test_core_diagnostics(self):
         self.failure("--json", "resolve", "missing", code="not_found")

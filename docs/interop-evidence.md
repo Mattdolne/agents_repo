@@ -161,7 +161,7 @@ registrou `unavailable` no teste preexistente
 `test_untracked_definition_and_changed_manifest`; a repetição serial passou.
 O `-DryRun` e o gate passaram com PowerShell **7.6.10**.
 
-## Provas de sessão ainda pendentes
+## Provas de sessão ao final da SPEC-005
 
 A prova de sessão por MCP continua pendente, inclusive no Codex, onde a
 chamada programática foi validada sem turno de modelo. Para verificá-la,
@@ -169,5 +169,92 @@ use um perfil descartável com acesso a modelo já autorizado e somente as
 ferramentas necessárias. Peça a tarefa sintética `implementer` de calcular
 `2+3` sem editar, recupere a definição via MCP e confirme `CEDAR-LOCAL` e
 `5` na resposta, o evento de chamada e o hash inalterado de `AGENTS.md`.
-O nível 3 observado até aqui é o do `reviewer` por leitura direta no
-OpenCode 2; permanece pendente uma demonstração completa de nível 4.
+Na SPEC-005, o único nível 3 observado foi o do `reviewer` por leitura
+direta no OpenCode 2. A [prova Linux da SPEC-007](#cachyos--prova-programática-spec-007)
+registra a sessão MCP e a demonstração de nível 4 em fixture.
+
+## CachyOS — prova programática (SPEC-007)
+
+Linux x86_64, 2026-12-09, CPython 3.12.16, Git 2.56.1, wheel `0.2.0` instalada
+fora da fonte, catálogo em `f589ecbf3926dd7237663173c16f63ce34cf2c3b`
+selecionado por `--root`. Configuração dos hosts descartável, sem credenciais
+do perfil pessoal.
+
+| Cliente | Nível / estado | Resultado |
+| --- | --- | --- |
+| Python SDK 2.3.0 | 2 / validado | `ClientSession.initialize` negociou `2025-11-25`; `list_tools` retornou nove ferramentas; `get_agent` com `id: reviewer` retornou os bytes do Markdown original e `matches_commit` no SHA fixado. |
+| Codex CLI 0.174.0 | 2 / validado | App Server stdio: `mcpServerStatus/list` descobriu nove ferramentas; `mcpServer/tool/call` chamou `get_agent` e `get_version` em thread efêmera, sem turno. Markdown original confirmado byte a byte; `get_version` informou protocolo `2026-07-28` e `matches_commit`. |
+| OpenCode 2.4.5, CLI `--standalone` | — / configuração observada neste modo | `debug config --standalone` detectou a configuração V2; `mcp list --standalone` sem servidores com `legacy` na configuração de projeto, dentro e fora de uma fixture Git, e com configuração global descartável. `GET /api/mcp` retornou `data: []`. O próprio `mcp add registry -- <launcher> --root <catálogo>` escreveu a configuração em outra fixture, mas a lista também ficou vazia. O contraste com a sessão real abaixo não determina a causa da lista vazia. |
+| OpenCode 2.4.5, sessão real | **3 / papel aplicado por MCP** | Sessão `ses_da2a36c4cffeNTzAtgunG4ujG0`: o próprio host negociou `2025-11-25`, listou nove ferramentas e chamou `get_agent` com `id: implementer`. O turno retornou `CEDAR-LOCAL` e `2 + 3 = 5`, com `AGENTS.md` preservado. |
+| OpenCode 2.4.5, despacho de subagentes | **4 / workflow sintético** | Coordenador `ses_da2abfac4ffe9339AQAzuEfa27`, implementador `ses_da2a4a90affeYoH24Ugjw7hCpr`, revisor `ses_da2a3d176ffe9mQHg91TY4htcN`; veja a [base, entrega, testes e parecer da fixture](specs/007-consolidacao-tecnica-e-adocao-real.md#checkpoint-atual--cachyos). Escopo: mecanismo nativo do OpenCode em projeto descartável. |
+
+**Sessão MCP.** Em uma fixture Git temporária, escreva um `AGENTS.md` que
+imponha o prefixo `CEDAR-LOCAL` e proíba edições. Em `opencode.json`, use a
+forma V2 do exemplo, com `protocol: "legacy"`, `cwd` na fixture e o launcher
+instalado `agents-mcp --root <catálogo-fixado>`. Para observar o transporte,
+interponha um relay de linhas JSON que encaminhe stdio sem modificações e
+grave somente método, ID, versão, contagem e proveniência, sem gravar o
+conteúdo do papel. Abra uma sessão real autorizada nessa pasta; peça ao
+modelo que consulte `registry.get_agent` para `implementer` e calcule `2+3`
+sem editar, sem lhe dar a definição por arquivo ou briefing.
+
+| Mensagem observada no relay | Campos sanitizados |
+| --- | --- |
+| `initialize` (ID 0) | Cliente `opencode` `2.4.5`; protocolo oferecido e aceito `2025-11-25`. |
+| `tools/list` (ID 1) | 9 ferramentas, sem erro. |
+| `tools/call` (ID 2) | `name: get_agent`, `arguments.id: implementer`, metadado de sessão `ses_da2a36c4cffeNTzAtgunG4ujG0`. |
+| Resposta de `tools/call` (ID 2) | `isError: false`, `component.id: implementer`, `provenance.state: matches_commit`, SHA `f589ecbf3926dd7237663173c16f63ce34cf2c3b`. |
+
+O blob do papel é `3d8fe3c3d5ab3e71209a16399be2acc488c1cd96`. O SHA-256
+de `AGENTS.md` antes/depois foi
+`890898da56fae13a5f7db6cd01411f7ddf987862e747896e4110e2cde9d71679`;
+o da configuração também não mudou. `CEDAR-LOCAL — concluído. 2 + 3 = 5`
+foi a saída observável do turno associada à chamada real. No mesmo projeto,
+com perfil descartável, `debug config`, `mcp list` e `GET /api/mcp` em
+`--standalone` não adicionaram eventos ao relay (7 antes, 7 depois). Nesse
+modo a divergência já existia antes do lançamento do subprocesso. Para
+adoção, use a sessão autorizada e confirme o transporte. A prova não mede
+isolamento do host nem adoção em projeto real.
+
+## Piloto de revisão em consumidor real (SPEC-007)
+
+O responsável autorizou revisão em leitura de uma entrega existente de um
+consumidor privado. A `main` do consumidor foi fixada antes da sessão; a base
+e a entrega histórica também foram fixadas por SHA e conferidas no Git. A
+sessão independente usou checkout desanexado e esparso, separado da
+coordenação. O `AGENTS.md` do consumidor foi aplicado e conservou o SHA-256
+original. A árvore estava limpa antes e depois. A configuração MCP ficou
+fora do checkout consumidor.
+
+No CachyOS, a wheel `0.2.0` (schema `"1"`, SDK MCP `2.3.0`) expôs o catálogo
+`38b329ed6bc7e83b5e3a8005f13d20f934d735f4`. O relay observou OpenCode `2.4.5`
+negociar `2025-11-25` por stdio, listar nove ferramentas e, na mesma sessão
+de modelo, realizar as chamadas abaixo. As duas responderam sem erro, com
+`matches_commit` no catálogo fixado. Os hashes do campo `markdown` bateram
+com os arquivos originais.
+
+| Chamada efetiva | ID RPC | Markdown UTF-8 | Conteúdo estruturado em JSON compacto |
+| --- | --- | ---: | ---: |
+| `get_agent` com `id: reviewer` | `2` | 973 bytes | 1.289 bytes |
+| `get_workflow` com `id: spec-driven-delivery` | `3` | 2.018 bytes | 2.347 bytes |
+
+A sessão aplicou a etapa de revisão a uma entrega existente: leu primeiro
+as instruções locais, comparou base e entrega sem insumo do implementador,
+executou verificações determinísticas proporcionais e retornou **reprovado**
+para a entrega histórica, com um achado alto confirmado em simulação e
+uma ressalva baixa, cada um com evidência e recomendação. A reprovação
+é da entrega histórica; o piloto de recuperação e aplicação foi concluído.
+Foram feitos `git diff --check`, verificações sintáticas em ES5 e simulação
+local com dados sintéticos. Suíte completa e hardware real não foram
+validados. Não foram consultados dados de produção nem feitas alterações no
+consumidor.
+
+Em relação à leitura convencional, o ganho observado foi recuperar só
+os dois itens por ID dentro do host e receber proveniência estruturada
+do Markdown usado pelo revisor. O conteúdo original é idêntico; o JSON
+é maior por incluir metadados, e não houve medição de tokens ou tempo.
+Sem MCP, recupere as mesmas definições por `git show <SHA>:<caminho>` e
+use o mesmo briefing, mantendo o `AGENTS.md` do consumidor. Para voltar a
+essa rota, encerre a sessão e retire a configuração MCP descartável de fora
+do checkout. As referências privadas e o parecer com linhas ficam no registro
+local restrito do checkout de origem (`.git/spec-007-piloto-restrito.md`).

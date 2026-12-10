@@ -25,9 +25,12 @@ dispara auditoria.
    (`opencode.json`/`opencode.jsonc`, `mcp.servers`) é uma referência de
    formato, **não validada como integração no OpenCode 2.4.1**: o host
    detectou o arquivo, mas não registrou o servidor MCP a partir dele nem
-   descobriu nativamente a Skill no fixture. Use a leitura direta ou o
-   Core/CLI, caminhos verificados sem MCP. Entre os harnesses testados,
-   chamadas MCP reais foram confirmadas no [Codex](interop-evidence.md#procedimentos-e-resultados).
+   descobriu nativamente a Skill no fixture. No CachyOS, a
+   [sessão real do OpenCode 2.4.5](interop-evidence.md#cachyos--prova-programática-spec-007)
+   chamou o Registry com `legacy`, embora a lista `--standalone` tenha
+   continuado vazia. Confirme a chamada na sessão; se faltar, use leitura
+   direta ou Core/CLI. Chamadas programáticas também foram confirmadas no
+   Codex.
    Há outros exemplos na [pasta de templates](../templates/interop/):
    Codex (`config.toml` local ou `.codex/config.toml` em projeto confiável),
    Gemini CLI (`.gemini/settings.json`, `mcpServers`) e Claude Code

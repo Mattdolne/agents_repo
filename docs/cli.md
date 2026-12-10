@@ -90,7 +90,8 @@ Resultados saem em `stdout`. Com `--json`, um comando bem-sucedido emite
 um objeto JSON em UTF-8; `list`, `show` e `resolve` preservam integralmente
 os objetos do Core. Ajuda é sempre texto. Diagnósticos são texto em
 `stderr`, mesmo com `--json`; erros de uso, catálogo e resolução não emitem
-resultado parcial em `stdout`.
+resultado parcial em `stdout`. Erros de sintaxe mostram o uso e indicam
+`--help`, sem repetir os argumentos recebidos.
 
 | Status | Significado |
 | --- | --- |

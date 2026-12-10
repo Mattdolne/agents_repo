@@ -67,3 +67,72 @@ jobs:
           & $venv -B -m agent_registry --root $root --json validate
           & $venv -B -m unittest discover -s tests -p test_mcp_server.py
           git diff --check
+
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    env:
+      PIP_CONFIG_FILE: /dev/null
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548 # v6.1.0
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Preparar wheels e construir o pacote
+        run: |
+          set -u
+          unset PYTHONPATH PYTHONHOME
+          temp="$RUNNER_TEMP/agent-registry"
+          git --version
+          python --version
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain=v1 --untracked-files=all)"
+          mkdir -p "$temp/source"
+          cp -R pyproject.toml agent_registry "$temp/source/"
+          python -I -m venv "$temp/build"
+          build="$temp/build/bin/python"
+          "$build" -I -m pip --isolated --disable-pip-version-check download --index-url https://pypi.org/simple --only-binary=:all: --dest "$temp/deps" setuptools==80.9.0
+          "$build" -I -m pip --isolated --disable-pip-version-check install --no-index --find-links "$temp/deps" setuptools==80.9.0
+          "$build" -I -m pip --isolated --disable-pip-version-check check
+          "$build" -I -m pip --isolated --disable-pip-version-check wheel --no-index --no-deps --no-build-isolation --wheel-dir "$temp/dist" "$temp/source"
+          set -- "$temp/dist"/agent_registry_cli-*.whl
+          test "$#" -eq 1 && test -f "$1" || exit 1
+          sha256sum "$1"
+          "$build" -I -m pip --isolated --disable-pip-version-check download --index-url https://pypi.org/simple --only-binary=:all: --dest "$temp/deps" "$1[mcp]"
+      - name: Instalação limpa, suítes base e MCP, e catálogo
+        run: |
+          set -u
+          unset PYTHONPATH PYTHONHOME
+          temp="$RUNNER_TEMP/agent-registry"
+          root="$PWD"
+          set -- "$temp/dist"/agent_registry_cli-*.whl
+          test "$#" -eq 1 && test -f "$1" || exit 1
+          wheel="$1"
+          python -I -m venv "$temp/base"
+          python -I -m venv "$temp/mcp"
+          base="$temp/base/bin/python"
+          mcp="$temp/mcp/bin/python"
+          (
+            cd "$temp"
+            "$base" -I -m pip --isolated --disable-pip-version-check install --no-index --no-deps "$wheel"
+            "$base" -I -m pip --isolated --disable-pip-version-check check
+            "$base" -I "$root/scripts/smoke_install.py" --root "$root"
+            "$mcp" -I -m pip --isolated --disable-pip-version-check install --no-index --only-binary=:all: --find-links "$temp/deps" "${wheel}[mcp]"
+            "$mcp" -I -m pip --isolated --disable-pip-version-check check
+            "$mcp" -I -m pip --disable-pip-version-check freeze --exclude agent-registry-cli --exclude pip > "$temp/mcp-observado.txt"
+            cat "$temp/mcp-observado.txt"
+            "$mcp" -I "$root/scripts/smoke_install.py" --root "$root" --mcp-lock "$temp/mcp-observado.txt"
+            "$temp/base/bin/agents" --root "$root" --json validate
+          )
+          "$mcp" -I scripts/check_catalog_schema.py
+          "$base" -B -m unittest discover -s tests -v
+          "$mcp" -B -m unittest discover -s tests -p test_mcp_server.py -v
+          git diff --check
+          test -z "$(git status --porcelain=v1 --untracked-files=all)"

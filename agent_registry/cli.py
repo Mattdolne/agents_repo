@@ -11,8 +11,14 @@ from ._version import __version__
 _CATEGORIES = ("roles", "skills", "workflows")
 
 
+class _ArgumentParser(argparse.ArgumentParser):
+    def error(self, message):
+        # O diagnóstico padrão pode repetir argumentos, inclusive caminhos locais.
+        super().error("Sintaxe inválida. Consulte --help.")
+
+
 def _parser(prog):
-    parser = argparse.ArgumentParser(
+    parser = _ArgumentParser(
         prog=prog,
         description="Consulta local ao Agent Registry. Use as opções globais antes do comando.",
         allow_abbrev=False,

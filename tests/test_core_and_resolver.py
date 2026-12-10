@@ -196,6 +196,18 @@ class ResolverTests(CatalogFixture, unittest.TestCase):
             self.skipTest("link simbólico indisponível")
         self.assert_error("content_unavailable", locate, self.root, "roles", "target")
 
+    @unittest.skipUnless(os.name == "posix" and os.geteuid() != 0,
+                         "requer permissões POSIX sem privilégios de root")
+    def test_unreadable_definition_can_be_listed_but_not_read(self):
+        definition = self.root / ROLE
+        mode = stat.S_IMODE(definition.stat().st_mode)
+        self.addCleanup(definition.chmod, mode)
+        definition.chmod(0)
+
+        self.assertEqual(locate(self.root, "roles", "target")["component"]["id"], "target")
+        self.assert_error("content_unavailable", resolve, self.root, "roles", "target",
+                          include_markdown=True)
+
     def test_no_git_directory(self):
         self.assertEqual(discover(self.root)["provenance"], {"commit": None, "state": "unavailable"})
 

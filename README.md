@@ -24,16 +24,17 @@ ou o [servidor MCP stdio opcional](docs/mcp-server.md). Consulte o
 Escolha um SHA completo revisado de `Mattdolne/agents_repo`. Siga o
 [guia de instalação](docs/distribution.md) para conferir o checkout, gerar
 a wheel local e instalá-la em um venv. Depois, de qualquer pasta, use os
-executáveis desse venv e indique seu checkout de catálogo:
+executáveis desse venv e indique seu checkout de catálogo. Exemplo POSIX:
 
-```powershell
-& "$venv\Scripts\agents.exe" --root $catalog --json validate
-& "$venv\Scripts\agents.exe" --root $catalog --json version
+```sh
+"$venv/bin/agents" --root "$catalog" --json validate
+"$venv/bin/agents" --root "$catalog" --json version
 # Com a versão proposta 0.2.0 e o extra mcp, lance pelo cliente stdio:
-& "$venv\Scripts\agents-mcp.exe" --root $catalog
+"$venv/bin/agents-mcp" --root "$catalog"
 ```
 
-Veja o [changelog](CHANGELOG.md) para mudanças e o guia para pinning,
+No Windows, use os launchers `.exe` em `Scripts\`. Veja o
+[changelog](CHANGELOG.md) para mudanças e o guia para pinning,
 configuração, diagnóstico, atualização, rollback e release manual.
 
 ## Evolução do projeto
